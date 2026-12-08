@@ -6,6 +6,9 @@ import com.refactorlab.api.entity.RefactoringRule;
 import com.refactorlab.api.service.CodeSnippetService;
 import com.refactorlab.api.service.RefactoringRuleService;
 import com.refactorlab.api.service.UserService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,16 +18,42 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class DataInitializer {
 
+    private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
+
+    private final boolean seedDemoUsers;
+    private final String adminUsername;
+    private final String adminPassword;
+
+    public DataInitializer(
+            @Value("${refactorlab.seed.demo-users:false}") boolean theSeedDemoUsers,
+            @Value("${refactorlab.admin.username:}") String theAdminUsername,
+            @Value("${refactorlab.admin.password:}") String theAdminPassword) {
+        seedDemoUsers = theSeedDemoUsers;
+        adminUsername = theAdminUsername;
+        adminPassword = theAdminPassword;
+    }
+
     @Bean
     public CommandLineRunner seedData(UserService theUserService,
                                       RefactoringRuleDAO theRuleDAO,
                                       RefactoringRuleService theRuleService,
                                       CodeSnippetService theSnippetService) {
         return runner -> {
-            // Örnek kullanıcılar (parola: test123, Argon2id ile hash'lenir)
-            theUserService.createUserIfMissing("viewer", "test123", "ROLE_VIEWER");
-            theUserService.createUserIfMissing("developer", "test123", "ROLE_VIEWER", "ROLE_DEVELOPER");
-            theUserService.createUserIfMissing("reviewer", "test123", "ROLE_VIEWER", "ROLE_DEVELOPER", "ROLE_REVIEWER");
+            if (seedDemoUsers) {
+                // Örnek kullanıcılar (parola: test123, Argon2id ile hash'lenir)
+                theUserService.createUserIfMissing("viewer", "test123", "ROLE_VIEWER");
+                theUserService.createUserIfMissing("developer", "test123", "ROLE_VIEWER", "ROLE_DEVELOPER");
+                theUserService.createUserIfMissing("reviewer", "test123", "ROLE_VIEWER", "ROLE_DEVELOPER", "ROLE_REVIEWER");
+            } else if (hasText(adminUsername) && hasText(adminPassword)) {
+                String theTrimmedUsername = adminUsername.trim();
+                theUserService.createUserIfMissing(
+                        theTrimmedUsername,
+                        adminPassword,
+                        "ROLE_VIEWER", "ROLE_DEVELOPER", "ROLE_REVIEWER");
+                log.info("Başlangıç REVIEWER kullanıcısı hazırlandı: {}", theTrimmedUsername);
+            } else {
+                log.warn("Demo kullanıcı ekleme kapalı ve ADMIN_USERNAME/ADMIN_PASSWORD tanımlı değil; başlangıç kullanıcısı oluşturulmadı.");
+            }
 
             // Örnek kurallar ve kod parçaları sadece kendi tabloları boşsa eklenir (tekrar eklenmez)
             if (theRuleDAO.count() == 0) {
@@ -61,5 +90,9 @@ public class DataInitializer {
                         "MEDIUM", "Full Table Scan"), "developer");
             }
         };
+    }
+
+    private static boolean hasText(String theValue) {
+        return theValue != null && !theValue.isBlank();
     }
 }

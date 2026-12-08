@@ -3,6 +3,6 @@
 
 CREATE USER IF NOT EXISTS 'springstudent'@'localhost' IDENTIFIED BY 'springstudent';
 
-GRANT ALL PRIVILEGES ON *.* TO 'springstudent'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON refactorlab.* TO 'springstudent'@'localhost';
 
 FLUSH PRIVILEGES;
