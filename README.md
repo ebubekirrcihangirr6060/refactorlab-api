@@ -67,11 +67,11 @@ Parolalar veritabanında **Argon2id** hash'i olarak saklanır.
 ## 6. API uç noktaları
 | Metot | URL | Rol | Açıklama |
 |---|---|---|---|
-| GET | `/api/snippets` | VIEWER | Liste (`?language=SQL` ile filtre) |
+| GET | `/api/snippets` | VIEWER | Sayfalı liste: `?page=0&size=10&sort=id&direction=asc&language=SQL` (sort: id/title/language/createdAt; size 1-100; yanıt `PageResponse`: content, page, size, totalElements, totalPages) |
 | GET | `/api/snippets/{id}` | VIEWER | Tek kayıt |
 | POST | `/api/snippets` | DEVELOPER | Ekle (201, gövdedeki id yok sayılır) |
-| PUT | `/api/snippets/{id}` | DEVELOPER | Tam güncelleme |
-| PATCH | `/api/snippets/{id}` | DEVELOPER | Kısmi güncelleme (gövdede `id` → 400) |
+| PUT | `/api/snippets/{id}` | DEVELOPER | Tam güncelleme (DEVELOPER yalnızca kendi kaydını; REVIEWER hepsini; aksi 403) |
+| PATCH | `/api/snippets/{id}` | DEVELOPER | Kısmi güncelleme (gövdede `id`/`ownerUsername`/`createdAt` → 400; sahiplik kuralı PUT ile aynı) |
 | DELETE | `/api/snippets/{id}` | REVIEWER | Sil |
 | POST | `/api/snippets/{id}/analyses` | DEVELOPER | Analiz et (koku, teknik, Big-O) |
 | GET | `/api/snippets/{id}/analyses` | VIEWER | Analiz geçmişi |
@@ -86,3 +86,20 @@ Hata gövdesi her zaman aynı formattadır:
 
 ## 7. Postman
 `postman/RefactorLab.postman_collection.json` dosyasını Postman'e **Import** et. `baseUrl` ve kullanıcı bilgileri koleksiyon değişkenlerindedir. İstekleri yukarıdan aşağıya sırayla çalıştırabilirsin.
+
+## 8. Profiller ve Docker
+Uygulama `dev` (varsayılan, yerel MySQL, `ddl-auto=update`, ayrıntılı SQL logları) ve `prod` (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD` ortam değişkenleri, `ddl-auto=validate`, minimal loglama) profillerini destekler.
+
+Geliştirme profilinde (`dev`) yerel çalıştırma:
+```bash
+# Windows
+mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
+
+# macOS / Linux / Git Bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Docker Compose ile (`prod` profili + MySQL 8.4) derleme ve çalıştırma:
+```bash
+docker compose up --build
+```

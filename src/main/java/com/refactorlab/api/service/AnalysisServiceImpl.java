@@ -64,21 +64,29 @@ public class AnalysisServiceImpl implements AnalysisService {
         // Her koku için: önce DB'deki kurumsal kural, yoksa Fowler kataloğu
         List<String> theTechniques = new ArrayList<>();
         List<String> theHints = new ArrayList<>();
+        List<String> theExamples = new ArrayList<>();
         for (String theSmell : theResult.getDetectedSmells().split(",\\s*")) {
             RefactoringRule theRule = theRulesBySmell.get(theSmell);
             String theTechnique = theRule != null ? theRule.getTechnique() : refactoringCatalog.getTechnique(theSmell);
             String theHint = refactoringCatalog.getHint(theSmell);
+            String theExample = (theRule != null && theRule.getModernizedExample() != null && !theRule.getModernizedExample().isBlank())
+                    ? theRule.getModernizedExample()
+                    : refactoringCatalog.getExample(theSmell);
             if (theTechnique != null) {
                 theTechniques.add(theSmell + " -> " + theTechnique);
             }
             if (theHint != null) {
                 theHints.add(theHint);
             }
+            if (theExample != null && !theExample.isBlank()) {
+                theExamples.add("[" + theSmell + "]\n" + theExample);
+            }
         }
 
         theResult.setSnippet(theSnippet);
         theResult.setSuggestedTechniques(theTechniques.isEmpty() ? "No refactoring needed" : String.join("; ", theTechniques));
         theResult.setModernizationHint(theHints.isEmpty() ? "Code looks clean." : String.join(" ", theHints));
+        theResult.setModernizedExample(theExamples.isEmpty() ? "No refactoring needed." : String.join("\n\n", theExamples));
         theResult.setCreatedAt(LocalDateTime.now());
         analysisResultDAO.save(theResult);
         return theResult;

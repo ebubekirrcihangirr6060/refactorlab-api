@@ -10,12 +10,13 @@
 4. Akış daima **Controller → Service → DAO → DB**. Controller DB'ye dokunmaz, `@Transactional` sadece Service'te.
 5. İsimlendirme ders kataloğundaki gibi: `XxxDAO` + `XxxDAOJpaImpl`, `XxxService` + `XxxServiceImpl`, `XxxRestController`, parametrelerde `theXxx`. Paket adlarını (`entity, dao, service, rest, common, config, security`) değiştirme.
 6. Kimlik doğrulama **HTTP Basic** (JWT değil), parolalar **Argon2id**.
-7. Gereklilik listesinde olmayan büyük şey ekleme (Docker, JWT, Spring AI vb.) — hoca listeyi kontrol ediyor.
+7. Gereklilik listesinde olmayan büyük şey ekleme (JWT, Spring AI vb.) — hoca listeyi kontrol ediyor. (Docker ve `dto` paketi hoca geri bildirimiyle eklendi, bkz. bölüm 6.)
 
 ## 2. Paket yapısı
 ```
 src/main/java/com/refactorlab/api/
   RefactorlabApiApplication.java
+  dto/      CodeSnippetRequest/Response, PageResponse, CodeSnippetMapper (snippet uçları)
   entity/   CodeSnippet, RefactoringRule, AnalysisResult, User, Role
   dao/      *DAO (arayüz) + *DAOJpaImpl (@Repository, EntityManager)
   service/  *Service (arayüz) + *ServiceImpl (@Service, @Transactional)
@@ -82,3 +83,20 @@ Yollar `src/main/java/com/refactorlab/api/` altındadır.
 1. `README.md` adımlarını uygula (JDK 25, MySQL, `sql/01-create-user.sql`, `mvnw spring-boot:run`).
 2. Postman koleksiyonunu import et, sırayla çalıştır.
 3. Değişiklik yaparken 1. bölümdeki kurallara uy; bitince bu dosyadaki durum listesini güncelle ve commit et.
+
+## 6. Hoca geri bildirimi sonrası değişiklikler
+- **Bağımlılık:** `spring-boot-starter-data-jpa` kaldırıldı; yerine `spring-boot-hibernate` + `spring-boot-starter-jdbc` (Spring Data sınıf yolunda yok; EntityManager + `@Transactional` aynen çalışır). Test bağımlılığı `spring-boot-starter-test`.
+- **Sahiplik kuralı:** DEVELOPER yalnızca kendi kod parçasını PUT/PATCH edebilir, REVIEWER hepsini; aksi halde 403 (`SnippetAccessDeniedException` → `RefactorLabRestExceptionHandler`). Kontrol: `CodeSnippetServiceImpl.verifyOwnership`.
+- **DTO katmanı:** `dto/` paketi (`CodeSnippetRequest` doğrulamalı, `CodeSnippetResponse`, `PageResponse<T>`, `CodeSnippetMapper`). Snippet uçları entity yerine DTO döner/alır; id/ownerUsername/createdAt istemciden alınmaz.
+- **Sayfalama:** `GET /api/snippets?page&size&sort&direction&language`. size 1-100, sort beyaz liste (id/title/language/createdAt), direction asc/desc; hatalı değer 400. DAO'da JPQL sıralaması beyaz listeden, dil filtresi parametreli; eşit değerlerde tutarlılık için ikincil `id` sıralaması.
+- **modernizedExample:** analiz sonucuna ve `RefactoringRule`a eklendi (DB kuralı varsa o, yoksa `RefactoringCatalog` örneği). `sql/02-refactorlab-schema.sql` güncellendi.
+- **Profiller / Docker:** `application-dev.properties` (`ddl-auto=update`), `application-prod.properties` (`ddl-auto=validate`, ortam değişkenleri), `Dockerfile` (çok aşamalı, JDK 25), `docker-compose.yml` (MySQL 8.4 + uygulama, `sql/` klasörü ilk kurulumda yüklenir).
+- **Testler:** `src/test` altında Mockito birim testleri (servis, mapper, analiz) ve `@WebMvcTest` güvenlik dilimi (401/403/400). Postman koleksiyonu PageResponse şekline ve yeni 400/403 senaryolarına göre güncellendi.
+
+## 7. Dönem sonu planı: Spring AI / RAG (sadece plan, kod yok)
+1. **ChatClient:** `spring-ai-starter-model-*` ile `ChatClient` bean'i; `AnalysisEngine` arayüzünün üçüncü bir implementasyonu (`LlmRefactoringEngine`) olarak eklenir, mevcut motorlar yedek kalır.
+2. **Vektör deposu:** Başlangıçta `SimpleVectorStore` (bellekte), sonra PGVector. `RefactoringCatalog` + DB'deki `refactoring_rule` kayıtları (smell, teknik, açıklama, modernizedExample) belge olarak gömülür (embedding).
+3. **RAG akışı:** Snippet gelir -> benzer kural/örnekler vektör aramasıyla bulunur (`QuestionAnswerAdvisor`) -> bağlam + kod prompt'a eklenir -> model refactoring önerir.
+4. **Prompt-injection koruması:** `CodeSnippetServiceImpl.validateSourceCode` içindeki mevcut desen kontrolü LLM'e gitmeden önce yeniden kullanılır; kod prompt'ta "veri" bloğu olarak sınırlandırılır, sistem talimatı ayrı tutulur.
+5. **Yapılandırılmış çıktı:** `entity(AnalysisResult-benzeri DTO)` ile model çıktısı mevcut `AnalysisResult` alanlarına (detectedSmells, suggestedTechniques, modernizationHint, modernizedExample) eşlenir; şema doğrulanamazsa kural tabanlı motora düşülür.
+6. **Test/değerlendirme:** Model çağrıları mock'lanır; sabit örnek kümesiyle kural tabanlı sonuç ile LLM sonucu karşılaştırılır. API anahtarı yalnızca ortam değişkeninden okunur.

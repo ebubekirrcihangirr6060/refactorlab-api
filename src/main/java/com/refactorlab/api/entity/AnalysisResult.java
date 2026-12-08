@@ -38,6 +38,9 @@ public class AnalysisResult {
     @Column(name = "modernization_hint", columnDefinition = "TEXT")
     private String modernizationHint;
 
+    @Column(name = "modernized_example", columnDefinition = "TEXT")
+    private String modernizedExample;
+
     @Column(name = "complexity_before", length = 20)
     private String complexityBefore;
 
@@ -96,6 +99,14 @@ public class AnalysisResult {
 
     public void setModernizationHint(String modernizationHint) {
         this.modernizationHint = modernizationHint;
+    }
+
+    public String getModernizedExample() {
+        return modernizedExample;
+    }
+
+    public void setModernizedExample(String modernizedExample) {
+        this.modernizedExample = modernizedExample;
     }
 
     public String getComplexityBefore() {

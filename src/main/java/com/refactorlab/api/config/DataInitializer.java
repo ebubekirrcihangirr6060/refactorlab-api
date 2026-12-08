@@ -29,13 +29,17 @@ public class DataInitializer {
             // Örnek kurallar ve kod parçaları sadece kendi tabloları boşsa eklenir (tekrar eklenmez)
             if (theRuleDAO.count() == 0) {
                 theRuleService.save(new RefactoringRule("Long Method", "Bloaters", "Extract Method",
-                        "Methods longer than ~30 lines should be split."));
+                        "Methods longer than ~30 lines should be split.",
+                        "// Once:\nvoid processOrder(Order o) { /* 40+ lines: validate, price, save */ }\n// Sonra:\nvoid processOrder(Order o) { validate(o); calculateTotal(o); save(o); }"));
                 theRuleService.save(new RefactoringRule("Long Parameter List", "Bloaters", "Introduce Parameter Object",
-                        "More than 4 parameters should be grouped."));
+                        "More than 4 parameters should be grouped.",
+                        "// Once:\nvoid createUser(String name, String email, String city, String zip, String phone) {}\n// Sonra:\nvoid createUser(UserRegistrationRequest request) {}"));
                 theRuleService.save(new RefactoringRule("N+1 Query", "Performance", "JOIN FETCH",
-                        "One query per loop item must be replaced with a single fetch join."));
+                        "One query per loop item must be replaced with a single fetch join.",
+                        "// Once:\nfor (Order o : orders) { List<Item> items = itemDao.findByOrder(o.getId()); }\n// Sonra:\nList<Order> orders = em.createQuery(\"SELECT o FROM Order o JOIN FETCH o.items\", Order.class).getResultList();"));
                 theRuleService.save(new RefactoringRule("Select Star", "SQL", "Select Only Needed Columns",
-                        "SELECT * reads unnecessary columns."));
+                        "SELECT * reads unnecessary columns.",
+                        "-- Once:\nSELECT * FROM customer WHERE id = ?;\n-- Sonra:\nSELECT id, name, email FROM customer WHERE id = ?;"));
             }
 
             if (theSnippetService.findAll().isEmpty()) {

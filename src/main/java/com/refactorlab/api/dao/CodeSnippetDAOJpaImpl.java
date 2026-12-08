@@ -6,10 +6,18 @@ import jakarta.persistence.TypedQuery;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Map;
 
 // Veri erişimi EntityManager ile elle yazılır (Spring Data JPA KULLANILMAZ)
 @Repository
 public class CodeSnippetDAOJpaImpl implements CodeSnippetDAO {
+
+    private static final Map<String, String> ALLOWED_SORT_FIELDS = Map.of(
+            "id", "id",
+            "title", "title",
+            "language", "language",
+            "createdAt", "createdAt"
+    );
 
     private final EntityManager entityManager;
 
@@ -59,5 +67,43 @@ public class CodeSnippetDAOJpaImpl implements CodeSnippetDAO {
         if (theSnippet != null) {
             entityManager.remove(theSnippet);
         }
+    }
+
+    // SAYFALAMA: beyaz listeden sıralama alanı + parametreli dil filtresi
+    @Override
+    public List<CodeSnippet> findPage(String language, String sortField, boolean asc, int offset, int limit) {
+        String safeSortField = sortField != null ? ALLOWED_SORT_FIELDS.get(sortField) : null;
+        if (safeSortField == null) {
+            throw new IllegalArgumentException("Invalid sort field: " + sortField);
+        }
+        String dir = asc ? "ASC" : "DESC";
+        // ikincil sıralama (id): eşit değerlerde sayfalar arası tutarlı sonuç için
+        String orderBy = "id".equals(safeSortField) ? "id " + dir : safeSortField + " " + dir + ", id ASC";
+        boolean hasLanguage = language != null && !language.isBlank();
+        String jpql = hasLanguage
+                ? "FROM CodeSnippet WHERE language = :language ORDER BY " + orderBy
+                : "FROM CodeSnippet ORDER BY " + orderBy;
+        TypedQuery<CodeSnippet> theQuery = entityManager.createQuery(jpql, CodeSnippet.class);
+        if (hasLanguage) {
+            theQuery.setParameter("language", language);
+        }
+        theQuery.setFirstResult(offset);
+        theQuery.setMaxResults(limit);
+        return theQuery.getResultList();
+    }
+
+    // SAYIM: toplam kayıt sayısı (opsiyonel dil filtresi ile)
+    @Override
+    public long count(String language) {
+        boolean hasLanguage = language != null && !language.isBlank();
+        String jpql = hasLanguage
+                ? "SELECT COUNT(c) FROM CodeSnippet c WHERE c.language = :language"
+                : "SELECT COUNT(c) FROM CodeSnippet c";
+        TypedQuery<Long> theQuery = entityManager.createQuery(jpql, Long.class);
+        if (hasLanguage) {
+            theQuery.setParameter("language", language);
+        }
+        Long result = theQuery.getSingleResult();
+        return result != null ? result : 0L;
     }
 }

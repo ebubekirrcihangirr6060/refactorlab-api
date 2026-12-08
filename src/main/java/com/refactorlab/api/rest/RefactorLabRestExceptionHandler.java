@@ -47,6 +47,12 @@ public class RefactorLabRestExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, exc.getMessage());
     }
 
+    // 403 - kod parçası sahiplik / yetki ihlali
+    @ExceptionHandler
+    public ResponseEntity<RefactorLabErrorResponse> handleException(SnippetAccessDeniedException exc) {
+        return buildResponse(HttpStatus.FORBIDDEN, exc.getMessage());
+    }
+
     // 400 - Bean Validation hataları (@Valid)
     @ExceptionHandler
     public ResponseEntity<RefactorLabErrorResponse> handleException(MethodArgumentNotValidException exc) {

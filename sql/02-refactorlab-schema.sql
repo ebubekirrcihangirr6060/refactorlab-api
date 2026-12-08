@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS refactoring_rule (
   category VARCHAR(50) NOT NULL,
   technique VARCHAR(100) NOT NULL,
   description VARCHAR(1000),
+  modernized_example TEXT,
   PRIMARY KEY (id)
 );
 
@@ -48,6 +49,7 @@ CREATE TABLE IF NOT EXISTS analysis_result (
   detected_smells VARCHAR(1000),
   suggested_techniques VARCHAR(1000),
   modernization_hint TEXT,
+  modernized_example TEXT,
   complexity_before VARCHAR(20),
   complexity_after VARCHAR(20),
   created_at DATETIME(6),

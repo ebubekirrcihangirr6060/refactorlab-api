@@ -2,12 +2,18 @@ package com.refactorlab.api.service;
 
 import com.refactorlab.api.dao.AnalysisResultDAO;
 import com.refactorlab.api.dao.CodeSnippetDAO;
+import com.refactorlab.api.dto.CodeSnippetMapper;
+import com.refactorlab.api.dto.CodeSnippetResponse;
+import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.entity.CodeSnippet;
 import com.refactorlab.api.rest.CodeSnippetNotFoundException;
 import com.refactorlab.api.rest.InvalidRequestException;
+import com.refactorlab.api.rest.SnippetAccessDeniedException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -28,6 +34,13 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
     private static final Pattern PROMPT_INJECTION = Pattern.compile(
             "\\b(ignore (all )?previous instructions|disregard the above|you are now an? |system prompt|act as an? )\\b",
             Pattern.CASE_INSENSITIVE);
+
+    private static final Map<String, String> SORT_FIELD_MAP = Map.of(
+            "id", "id",
+            "title", "title",
+            "language", "language",
+            "createdAt", "createdAt"
+    );
 
     private final CodeSnippetDAO codeSnippetDAO;
     private final AnalysisResultDAO analysisResultDAO;
@@ -59,6 +72,44 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
     }
 
     @Override
+    public PageResponse<CodeSnippetResponse> findPage(int page, int size, String sort, String direction, String language) {
+        if (page < 0) {
+            throw new InvalidRequestException("Sayfa numarası (page) 0 veya daha büyük olmalıdır.");
+        }
+        if (size < 1 || size > 100) {
+            throw new InvalidRequestException("Sayfa boyutu (size) 1 ile 100 arasında olmalıdır.");
+        }
+        if ((long) page * size > Integer.MAX_VALUE) {
+            throw new InvalidRequestException("Sayfa ofseti izin verilen sınırı aşıyor.");
+        }
+        String effectiveSort = (sort == null || sort.isBlank()) ? "id" : sort;
+        String sortField = SORT_FIELD_MAP.get(effectiveSort);
+        if (sortField == null) {
+            throw new InvalidRequestException("Geçersiz sıralama alanı (sort): '" + sort + "'. İzin verilen değerler: id, title, language, createdAt.");
+        }
+        String effectiveDirection = (direction == null || direction.isBlank()) ? "asc" : direction;
+        boolean asc;
+        if ("asc".equalsIgnoreCase(effectiveDirection)) {
+            asc = true;
+        } else if ("desc".equalsIgnoreCase(effectiveDirection)) {
+            asc = false;
+        } else {
+            throw new InvalidRequestException("Geçersiz sıralama yönü (direction): '" + direction + "'. İzin verilen değerler: asc, desc.");
+        }
+        String normalizedLanguage = (language != null && !language.isBlank())
+                ? language.trim().toUpperCase(Locale.ROOT)
+                : null;
+        int offset = page * size;
+        long totalElements = codeSnippetDAO.count(normalizedLanguage);
+        int totalPages = totalElements == 0 ? 0 : (int) ((totalElements + size - 1) / size);
+        List<CodeSnippetResponse> content = codeSnippetDAO.findPage(normalizedLanguage, sortField, asc, offset, size)
+                .stream()
+                .map(CodeSnippetMapper::toResponse)
+                .toList();
+        return new PageResponse<>(content, page, size, totalElements, totalPages);
+    }
+
+    @Override
     public CodeSnippet findById(int theId) {
         CodeSnippet theSnippet = codeSnippetDAO.findById(theId);
         if (theSnippet == null) {
@@ -82,6 +133,7 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
     @Transactional
     public CodeSnippet update(int theId, CodeSnippet theSnippet) {
         CodeSnippet theDbSnippet = findById(theId);  // yoksa 404
+        verifyOwnership(theDbSnippet);
         validateSourceCode(theSnippet.getSourceCode());
         theSnippet.setId(theId);                     // id URL'den gelir
         theSnippet.setOwnerUsername(theDbSnippet.getOwnerUsername());
@@ -100,6 +152,7 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
             throw new InvalidRequestException("ownerUsername and createdAt cannot be changed");
         }
         CodeSnippet theDbSnippet = findById(theId);
+        verifyOwnership(theDbSnippet);
         CodeSnippet thePatchedSnippet = jsonMapper.updateValue(theDbSnippet, thePatchPayload);
         validateEntity(thePatchedSnippet);
         validateSourceCode(thePatchedSnippet.getSourceCode());
@@ -126,6 +179,19 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
         Matcher theMatcher = PROMPT_INJECTION.matcher(theSourceCode);
         if (theMatcher.find()) {
             throw new InvalidRequestException("sourceCode contains a suspicious instruction: '" + theMatcher.group().trim() + "'");
+        }
+    }
+
+    private void verifyOwnership(CodeSnippet theSnippet) {
+        Authentication theAuth = SecurityContextHolder.getContext().getAuthentication();
+        if (theAuth == null) {
+            throw new SnippetAccessDeniedException("Bu kod parcasini yalnizca sahibi veya REVIEWER degistirebilir.");
+        }
+        boolean isReviewer = theAuth.getAuthorities() != null
+                && theAuth.getAuthorities().stream().anyMatch(a -> "ROLE_REVIEWER".equals(a.getAuthority()));
+        if (!isReviewer
+                && (theSnippet.getOwnerUsername() == null || !theSnippet.getOwnerUsername().equals(theAuth.getName()))) {
+            throw new SnippetAccessDeniedException("Bu kod parcasini yalnizca sahibi veya REVIEWER degistirebilir.");
         }
     }
 

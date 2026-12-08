@@ -1,10 +1,14 @@
 package com.refactorlab.api.rest;
 
+import com.refactorlab.api.dto.CodeSnippetMapper;
+import com.refactorlab.api.dto.CodeSnippetRequest;
+import com.refactorlab.api.dto.CodeSnippetResponse;
+import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.entity.AnalysisResult;
-import com.refactorlab.api.entity.CodeSnippet;
 import com.refactorlab.api.service.AnalysisService;
 import com.refactorlab.api.service.CodeSnippetService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -41,43 +45,58 @@ public class CodeSnippetRestController {
         analysisService = theAnalysisService;
     }
 
-    @Operation(summary = "Tüm kod parçalarını listele (opsiyonel ?language=SQL filtresi)")
+    @Operation(summary = "Tüm kod parçalarını sayfalı listele (opsiyonel ?language=SQL filtresi ve sıralama)")
     @GetMapping
-    public List<CodeSnippet> findAll(@RequestParam(required = false) String language) {
-        if (language != null && !language.isBlank()) {
-            return codeSnippetService.findByLanguage(language);
-        }
-        return codeSnippetService.findAll();
+    public PageResponse<CodeSnippetResponse> findAll(
+            @Parameter(description = "Sayfa numarası (0 tabanlı, >= 0)", example = "0")
+            @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Sayfa boyutu (1-100 arası)", example = "10")
+            @RequestParam(defaultValue = "10") int size,
+            @Parameter(description = "Sıralama alanı: id, title, language, createdAt", example = "id")
+            @RequestParam(defaultValue = "id") String sort,
+            @Parameter(description = "Sıralama yönü: asc veya desc", example = "asc")
+            @RequestParam(defaultValue = "asc") String direction,
+            @Parameter(description = "Opsiyonel dil filtresi (örn. JAVA, SQL)", example = "SQL")
+            @RequestParam(required = false) String language) {
+        return codeSnippetService.findPage(page, size, sort, direction, language);
     }
 
     @Operation(summary = "Kimliğe göre tek kod parçası getir")
     @GetMapping("/{snippetId}")
-    public CodeSnippet getSnippet(@PathVariable int snippetId) {
-        return codeSnippetService.findById(snippetId);
+    public CodeSnippetResponse getSnippet(
+            @Parameter(description = "Kod parçası kimliği", example = "1")
+            @PathVariable int snippetId) {
+        return CodeSnippetMapper.toResponse(codeSnippetService.findById(snippetId));
     }
 
     @Operation(summary = "Yeni kod parçası ekle (gövdedeki id yok sayılır)")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CodeSnippet addSnippet(@Valid @RequestBody CodeSnippet theSnippet, Principal thePrincipal) {
-        theSnippet.setId(0); // istemci id gönderse bile mevcut kayıt güncellenmez
-        return codeSnippetService.save(theSnippet, thePrincipal.getName());
+    public CodeSnippetResponse addSnippet(@Valid @RequestBody CodeSnippetRequest theRequest, Principal thePrincipal) {
+        return CodeSnippetMapper.toResponse(
+                codeSnippetService.save(CodeSnippetMapper.toEntity(theRequest), thePrincipal.getName()));
     }
 
     @Operation(summary = "Kod parçasını tamamen güncelle")
     @PutMapping("/{snippetId}")
-    public CodeSnippet updateSnippet(@PathVariable int snippetId, @Valid @RequestBody CodeSnippet theSnippet) {
-        return codeSnippetService.update(snippetId, theSnippet);
+    public CodeSnippetResponse updateSnippet(
+            @Parameter(description = "Kod parçası kimliği", example = "1")
+            @PathVariable int snippetId,
+            @Valid @RequestBody CodeSnippetRequest theRequest) {
+        return CodeSnippetMapper.toResponse(
+                codeSnippetService.update(snippetId, CodeSnippetMapper.toEntity(theRequest)));
     }
 
     @Operation(summary = "Kod parçasını kısmen güncelle (sadece gönderilen alanlar, id değiştirilemez)")
     @PatchMapping("/{snippetId}")
-    public CodeSnippet patchSnippet(@PathVariable int snippetId,
-                                    @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Sadece değişecek alanlar. id, ownerUsername, createdAt gönderilemez.",
-                                            content = @Content(schema = @Schema(implementation = CodeSnippet.class),
-                                                    examples = @ExampleObject(value = "{\"title\": \"Yeni başlık\", \"complexityLevel\": \"LOW\"}")))
-                                    @RequestBody Map<String, Object> thePatchPayload) {
-        return codeSnippetService.patch(snippetId, thePatchPayload);
+    public CodeSnippetResponse patchSnippet(
+            @Parameter(description = "Kod parçası kimliği", example = "1")
+            @PathVariable int snippetId,
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Sadece değişecek alanlar. id, ownerUsername, createdAt gönderilemez.",
+                    content = @Content(schema = @Schema(implementation = CodeSnippetRequest.class),
+                            examples = @ExampleObject(value = "{\"title\": \"Yeni başlık\", \"complexityLevel\": \"LOW\"}")))
+            @RequestBody Map<String, Object> thePatchPayload) {
+        return CodeSnippetMapper.toResponse(codeSnippetService.patch(snippetId, thePatchPayload));
     }
 
     @Operation(summary = "Kod parçasını (ve analiz geçmişini) sil")

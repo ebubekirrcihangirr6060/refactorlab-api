@@ -17,4 +17,8 @@ public interface CodeSnippetDAO {
     CodeSnippet update(CodeSnippet theSnippet);
 
     void deleteById(int theId);
+
+    List<CodeSnippet> findPage(String language, String sortField, boolean asc, int offset, int limit);
+
+    long count(String language);
 }

@@ -40,14 +40,22 @@ public class RefactoringRule {
     @Column(name = "description", length = 1000)
     private String description;
 
+    @Column(name = "modernized_example", columnDefinition = "TEXT")
+    private String modernizedExample;
+
     public RefactoringRule() {
     }
 
     public RefactoringRule(String smellName, String category, String technique, String description) {
+        this(smellName, category, technique, description, null);
+    }
+
+    public RefactoringRule(String smellName, String category, String technique, String description, String modernizedExample) {
         this.smellName = smellName;
         this.category = category;
         this.technique = technique;
         this.description = description;
+        this.modernizedExample = modernizedExample;
     }
 
     public int getId() {
@@ -88,6 +96,14 @@ public class RefactoringRule {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getModernizedExample() {
+        return modernizedExample;
+    }
+
+    public void setModernizedExample(String modernizedExample) {
+        this.modernizedExample = modernizedExample;
     }
 
     @Override
