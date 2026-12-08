@@ -1,5 +1,7 @@
 package com.refactorlab.api.ai;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.List;
 
 /**
@@ -14,6 +16,22 @@ public record AiModernizationResponse(
         String modernizedCode,
         String explanation,
         String complexityBefore,
-        String complexityAfter
+        String complexityAfter,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Integer analysisId
 ) {
+    public AiModernizationResponse(
+            int snippetId,
+            boolean aiUsed,
+            String model,
+            List<String> retrievedContext,
+            String detectedSmells,
+            String modernizedCode,
+            String explanation,
+            String complexityBefore,
+            String complexityAfter
+    ) {
+        this(snippetId, aiUsed, model, retrievedContext, detectedSmells,
+                modernizedCode, explanation, complexityBefore, complexityAfter, null);
+    }
 }

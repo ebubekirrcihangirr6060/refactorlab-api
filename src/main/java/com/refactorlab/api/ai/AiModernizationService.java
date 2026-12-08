@@ -6,4 +6,6 @@ package com.refactorlab.api.ai;
 public interface AiModernizationService {
 
     AiModernizationResponse modernize(int snippetId);
+
+    AiModernizationResponse modernize(int snippetId, boolean persist);
 }
