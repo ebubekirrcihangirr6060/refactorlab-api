@@ -205,6 +205,9 @@ class AiModernizationServiceImplTest {
         assertThat(response.modernizedCode()).isEqualTo("SELECT id, name FROM customer WHERE id = 1;");
         assertThat(response.explanation()).isEqualTo("Yalnızca gerekli kolonlar seçildi.");
         assertThat(response.complexityAfter()).isEqualTo("O(log n)");
+        assertThat(response.unifiedDiff())
+                .contains("-SELECT * FROM customer WHERE id = 1")
+                .contains("+SELECT id, name FROM customer WHERE id = 1;");
         verify(analysisResultDAO, never()).save(any());
     }
 
@@ -561,6 +564,7 @@ class AiModernizationServiceImplTest {
         assertThat(saved.getEngineName()).isEqualTo("GeminiAI");
         assertThat(saved.getReviewStatus()).isEqualTo(ReviewStatus.PENDING);
         assertThat(saved.getModernizedExample()).isEqualTo("SELECT id, name FROM customer WHERE id = 1;");
+        assertThat(saved.getSourceCodeSnapshot()).isEqualTo("SELECT * FROM customer WHERE id = 1");
         assertThat(saved.getModernizationHint()).isEqualTo("Kolonlar daraltildi.");
         assertThat(saved.getComplexityAfter()).isEqualTo("O(log n)");
         assertThat(saved.getSuggestedTechniques()).contains("Select Star -> Select Only Needed Columns");
@@ -586,6 +590,7 @@ class AiModernizationServiceImplTest {
         assertThat(saved.getEngineName()).isEqualTo("RuleFallback");
         assertThat(saved.getReviewStatus()).isEqualTo(ReviewStatus.PENDING);
         assertThat(saved.getModernizedExample()).contains("SELECT id, name");
+        assertThat(saved.getSourceCodeSnapshot()).isEqualTo("SELECT * FROM customer WHERE id = 1");
     }
 
     @Test

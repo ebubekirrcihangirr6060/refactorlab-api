@@ -4,6 +4,7 @@ import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.entity.ReviewStatus;
 
 import java.util.List;
+import java.util.Map;
 
 public interface AnalysisResultDAO {
 
@@ -24,4 +25,10 @@ public interface AnalysisResultDAO {
     List<AnalysisResult> findPage(ReviewStatus theStatus, int offset, int limit);
 
     long count(ReviewStatus theStatus);
+
+    AnalysisResult findByIdWithSnippet(int theId);
+
+    Map<ReviewStatus, Long> countByReviewStatus();
+
+    List<String> findAllDetectedSmells();
 }

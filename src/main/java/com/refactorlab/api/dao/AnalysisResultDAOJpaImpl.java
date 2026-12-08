@@ -6,7 +6,9 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import org.springframework.stereotype.Repository;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 @Repository
 public class AnalysisResultDAOJpaImpl implements AnalysisResultDAO {
@@ -88,5 +90,41 @@ public class AnalysisResultDAOJpaImpl implements AnalysisResultDAO {
         }
         Long result = theQuery.getSingleResult();
         return result != null ? result : 0L;
+    }
+
+    @Override
+    public AnalysisResult findByIdWithSnippet(int theId) {
+        return entityManager.createQuery(
+                        "SELECT a FROM AnalysisResult a JOIN FETCH a.snippet WHERE a.id = :theId",
+                        AnalysisResult.class)
+                .setParameter("theId", theId)
+                .getResultStream()
+                .findFirst()
+                .orElse(null);
+    }
+
+    @Override
+    public Map<ReviewStatus, Long> countByReviewStatus() {
+        List<Object[]> rows = entityManager.createQuery(
+                        "SELECT a.reviewStatus, COUNT(a) FROM AnalysisResult a GROUP BY a.reviewStatus",
+                        Object[].class)
+                .getResultList();
+        Map<ReviewStatus, Long> counts = new EnumMap<>(ReviewStatus.class);
+        for (Object[] row : rows) {
+            ReviewStatus status = (ReviewStatus) row[0];
+            if (status != null) {
+                long count = row[1] != null ? ((Number) row[1]).longValue() : 0L;
+                counts.put(status, count);
+            }
+        }
+        return counts;
+    }
+
+    @Override
+    public List<String> findAllDetectedSmells() {
+        return entityManager.createQuery(
+                        "SELECT a.detectedSmells FROM AnalysisResult a WHERE a.detectedSmells IS NOT NULL",
+                        String.class)
+                .getResultList();
     }
 }

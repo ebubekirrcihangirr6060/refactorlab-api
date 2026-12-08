@@ -20,5 +20,9 @@ public interface AnalysisService {
 
     PageResponse<AnalysisResultResponse> findPage(int page, int size, String status);
 
+    AnalysisResultResponse findById(int theAnalysisId);
+
+    String exportMarkdown(int theAnalysisId, String format);
+
     AnalysisResult review(int theAnalysisId, AnalysisReviewRequest theRequest, String theReviewerUsername);
 }

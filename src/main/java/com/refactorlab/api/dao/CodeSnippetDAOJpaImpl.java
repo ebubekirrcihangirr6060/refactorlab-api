@@ -6,6 +6,7 @@ import jakarta.persistence.TypedQuery;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -100,6 +101,30 @@ public class CodeSnippetDAOJpaImpl implements CodeSnippetDAO {
         bindFilterParameters(theQuery, language, complexity, bottleneck);
         Long result = theQuery.getSingleResult();
         return result != null ? result : 0L;
+    }
+
+    @Override
+    public Map<String, Long> countByLanguage() {
+        return countGroupedByField("s.language");
+    }
+
+    @Override
+    public Map<String, Long> countByComplexityLevel() {
+        return countGroupedByField("s.complexityLevel");
+    }
+
+    private Map<String, Long> countGroupedByField(String fieldExpr) {
+        String jpql = "SELECT " + fieldExpr + ", COUNT(s) FROM CodeSnippet s GROUP BY " + fieldExpr
+                + " ORDER BY COUNT(s) DESC, " + fieldExpr + " ASC";
+        List<Object[]> rows = entityManager.createQuery(jpql, Object[].class).getResultList();
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            String key = (String) row[0];
+            String normalizedKey = (key == null || key.isBlank()) ? "UNSPECIFIED" : key;
+            long count = row[1] != null ? ((Number) row[1]).longValue() : 0L;
+            counts.merge(normalizedKey, count, Long::sum);
+        }
+        return counts;
     }
 
     private String buildWhereClause(String language, String complexity, String bottleneck) {

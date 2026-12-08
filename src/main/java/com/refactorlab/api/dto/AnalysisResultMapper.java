@@ -1,5 +1,6 @@
 package com.refactorlab.api.dto;
 
+import com.refactorlab.api.common.DiffUtil;
 import com.refactorlab.api.entity.AnalysisResult;
 
 public final class AnalysisResultMapper {
@@ -12,6 +13,8 @@ public final class AnalysisResultMapper {
             return null;
         }
         int snippetId = entity.getSnippet() != null ? entity.getSnippet().getId() : 0;
+        String sourceCodeSnapshot = entity.getSourceCodeSnapshot();
+        String unifiedDiff = DiffUtil.unifiedDiff(sourceCodeSnapshot, entity.getModernizedExample());
         return new AnalysisResultResponse(
                 entity.getId(),
                 snippetId,
@@ -26,7 +29,9 @@ public final class AnalysisResultMapper {
                 entity.getReviewStatus(),
                 entity.getReviewedBy(),
                 entity.getReviewedAt(),
-                entity.getReviewComment()
+                entity.getReviewComment(),
+                sourceCodeSnapshot,
+                unifiedDiff
         );
     }
 }

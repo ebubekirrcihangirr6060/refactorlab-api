@@ -9,6 +9,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,6 +44,25 @@ public class AnalysisReviewRestController {
             @Parameter(description = "Opsiyonel inceleme durumu filtresi (PENDING, APPROVED, REJECTED)", example = "PENDING")
             @RequestParam(required = false) String status) {
         return analysisService.findPage(page, size, status);
+    }
+
+    @Operation(summary = "Kimliğe göre tek analiz sonucu getir")
+    @GetMapping("/{id}")
+    public AnalysisResultResponse findById(@PathVariable int id) {
+        return analysisService.findById(id);
+    }
+
+    @Operation(summary = "Analiz sonucunu Markdown raporu olarak indir")
+    @GetMapping("/{id}/export")
+    public ResponseEntity<String> exportAnalysis(
+            @PathVariable int id,
+            @Parameter(description = "Dışa aktarma biçimi (desteklenen: markdown)", example = "markdown")
+            @RequestParam(defaultValue = "markdown") String format) {
+        String markdown = analysisService.exportMarkdown(id, format);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("text/markdown;charset=UTF-8"));
+        headers.setContentDisposition(ContentDisposition.attachment().filename("analysis-" + id + ".md").build());
+        return ResponseEntity.ok().headers(headers).body(markdown);
     }
 
     @Operation(summary = "Analiz sonucunu onayla veya reddet (APPROVED / REJECTED)")

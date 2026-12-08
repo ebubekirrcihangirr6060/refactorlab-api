@@ -44,6 +44,9 @@ public class AnalysisResult {
     @Column(name = "modernized_example", columnDefinition = "TEXT")
     private String modernizedExample;
 
+    @Column(name = "source_code_snapshot", columnDefinition = "TEXT")
+    private String sourceCodeSnapshot;
+
     @Column(name = "complexity_before", length = 20)
     private String complexityBefore;
 
@@ -124,6 +127,14 @@ public class AnalysisResult {
 
     public void setModernizedExample(String modernizedExample) {
         this.modernizedExample = modernizedExample;
+    }
+
+    public String getSourceCodeSnapshot() {
+        return sourceCodeSnapshot;
+    }
+
+    public void setSourceCodeSnapshot(String sourceCodeSnapshot) {
+        this.sourceCodeSnapshot = sourceCodeSnapshot;
     }
 
     public String getComplexityBefore() {

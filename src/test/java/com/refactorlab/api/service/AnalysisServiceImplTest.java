@@ -12,6 +12,7 @@ import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.entity.CodeSnippet;
 import com.refactorlab.api.entity.RefactoringRule;
 import com.refactorlab.api.entity.ReviewStatus;
+import com.refactorlab.api.rest.AnalysisResultNotFoundException;
 import com.refactorlab.api.rest.InvalidRequestException;
 import com.refactorlab.api.rest.SnippetAccessDeniedException;
 import org.junit.jupiter.api.AfterEach;
@@ -90,6 +91,8 @@ class AnalysisServiceImplTest {
 
         assertThat(r.getDetectedSmells()).contains("Select Star");
         assertThat(r.getModernizedExample()).contains("[Select Star]").contains("Sonra");
+        assertThat(r.getSourceCodeSnapshot())
+                .isEqualTo("SELECT * FROM customer WHERE UPPER(name) LIKE '%ALI%' AND id IN (SELECT customer_id FROM orders)");
         verify(resultDao).save(r);
     }
 
@@ -159,6 +162,7 @@ class AnalysisServiceImplTest {
         assertThat(result.getModernizedExample()).isEqualTo("No refactoring needed.");
         assertThat(result.getComplexityBefore()).isEqualTo("N/A");
         assertThat(result.getComplexityAfter()).isEqualTo("N/A");
+        assertThat(result.getSourceCodeSnapshot()).isEqualTo("def process(a, b, c, d, e):\n    return 100");
         assertThat(result.getReviewStatus()).isEqualTo(ReviewStatus.PENDING);
         verify(resultDao).save(result);
     }
@@ -279,5 +283,99 @@ class AnalysisServiceImplTest {
         assertThat(page.content()).isEmpty();
         verify(resultDao).count(isNull());
         verify(resultDao).findPage(isNull(), eq(0), eq(10));
+    }
+
+    @Test
+    void findByIdReturnsMappedResponseWithUnifiedDiff() {
+        CodeSnippet s = new CodeSnippet("Select star", "SQL", "SELECT * FROM customer;", "LOW", null);
+        s.setId(42);
+        AnalysisResult result = new AnalysisResult();
+        result.setId(7);
+        result.setSnippet(s);
+        result.setEngineName("SqlQuerySmellEngine");
+        result.setSourceCodeSnapshot("SELECT * FROM customer;");
+        result.setModernizedExample("SELECT id FROM customer;");
+
+        when(resultDao.findById(7)).thenReturn(result);
+
+        AnalysisResultResponse response = service.findById(7);
+
+        assertThat(response.id()).isEqualTo(7);
+        assertThat(response.snippetId()).isEqualTo(42);
+        assertThat(response.sourceCodeSnapshot()).isEqualTo("SELECT * FROM customer;");
+        assertThat(response.unifiedDiff())
+                .contains("-SELECT * FROM customer;")
+                .contains("+SELECT id FROM customer;");
+    }
+
+    @Test
+    void findByIdThrowsWhenMissing() {
+        when(resultDao.findById(999)).thenReturn(null);
+
+        assertThatThrownBy(() -> service.findById(999))
+                .isInstanceOf(AnalysisResultNotFoundException.class);
+    }
+
+    @Test
+    void exportMarkdownBuildsReportWithMetadataAndDiffBlock() {
+        CodeSnippet s = new CodeSnippet("Customer query", "SQL", "SELECT * FROM customer;", "MEDIUM", null);
+        s.setId(12);
+        AnalysisResult result = new AnalysisResult();
+        result.setId(7);
+        result.setSnippet(s);
+        result.setEngineName("SqlQuerySmellEngine");
+        result.setDetectedSmells("Select Star");
+        result.setSuggestedTechniques("Select Star -> Select Only Needed Columns");
+        result.setComplexityBefore("O(n)");
+        result.setComplexityAfter("O(log n)");
+        result.setModernizationHint("Yalnızca gerekli kolonları seçin.");
+        result.setSourceCodeSnapshot("SELECT * FROM customer;");
+        result.setModernizedExample("SELECT id, name FROM customer;");
+        result.setReviewStatus(ReviewStatus.APPROVED);
+        result.setReviewedBy("reviewer");
+
+        when(resultDao.findByIdWithSnippet(7)).thenReturn(result);
+
+        String markdown = service.exportMarkdown(7, "markdown");
+
+        assertThat(markdown)
+                .contains("Customer query")
+                .contains("SQL")
+                .contains("Select Star")
+                .contains("Select Star -> Select Only Needed Columns")
+                .contains("O(n)")
+                .contains("O(log n)")
+                .contains("APPROVED")
+                .contains("```diff")
+                .contains("-SELECT * FROM customer;")
+                .contains("+SELECT id, name FROM customer;");
+    }
+
+    @Test
+    void exportMarkdownHandlesMissingSnapshotWithPlaceholderDiffBlock() {
+        CodeSnippet s = new CodeSnippet("Legacy", "JAVA", "int x = 1;", "LOW", null);
+        s.setId(1);
+        AnalysisResult result = new AnalysisResult();
+        result.setId(8);
+        result.setSnippet(s);
+        result.setModernizedExample("int x = 1;");
+        result.setReviewStatus(ReviewStatus.PENDING);
+
+        when(resultDao.findByIdWithSnippet(8)).thenReturn(result);
+
+        String markdown = service.exportMarkdown(8, null);
+
+        assertThat(markdown).contains("```diff").contains("# Fark bulunamadı.");
+    }
+
+    @Test
+    void exportMarkdownRejectsUnsupportedFormatAndMissingAnalysis() {
+        assertThatThrownBy(() -> service.exportMarkdown(7, "pdf"))
+                .isInstanceOf(InvalidRequestException.class);
+        verify(resultDao, never()).findByIdWithSnippet(anyInt());
+
+        when(resultDao.findByIdWithSnippet(999)).thenReturn(null);
+        assertThatThrownBy(() -> service.exportMarkdown(999, "markdown"))
+                .isInstanceOf(AnalysisResultNotFoundException.class);
     }
 }

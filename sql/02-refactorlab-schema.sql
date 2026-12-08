@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS analysis_result (
   suggested_techniques VARCHAR(1000),
   modernization_hint TEXT,
   modernized_example TEXT,
+  source_code_snapshot TEXT,
   complexity_before VARCHAR(20),
   complexity_after VARCHAR(20),
   created_at DATETIME(6),

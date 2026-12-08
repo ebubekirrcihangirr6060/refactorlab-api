@@ -1,6 +1,7 @@
 package com.refactorlab.api.service;
 
 import com.refactorlab.api.common.AnalysisEngine;
+import com.refactorlab.api.common.DiffUtil;
 import com.refactorlab.api.common.RefactoringCatalog;
 import com.refactorlab.api.dao.AnalysisResultDAO;
 import com.refactorlab.api.dao.CodeSnippetDAO;
@@ -102,6 +103,7 @@ public class AnalysisServiceImpl implements AnalysisService {
         }
 
         theResult.setSnippet(theSnippet);
+        theResult.setSourceCodeSnapshot(theSnippet.getSourceCode());
         theResult.setSuggestedTechniques(theTechniques.isEmpty() ? "No refactoring needed" : String.join("; ", theTechniques));
         theResult.setModernizationHint(theHints.isEmpty() ? "Code looks clean." : String.join(" ", theHints));
         theResult.setModernizedExample(theExamples.isEmpty() ? "No refactoring needed." : String.join("\n\n", theExamples));
@@ -161,6 +163,71 @@ public class AnalysisServiceImpl implements AnalysisService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public AnalysisResultResponse findById(int theAnalysisId) {
+        AnalysisResult theResult = analysisResultDAO.findById(theAnalysisId);
+        if (theResult == null) {
+            throw new AnalysisResultNotFoundException("Analiz sonucu bulunamadı - " + theAnalysisId);
+        }
+        return AnalysisResultMapper.toResponse(theResult);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String exportMarkdown(int theAnalysisId, String format) {
+        if (format != null && !format.isBlank()) {
+            String normalizedFormat = format.trim().toLowerCase(Locale.ROOT);
+            if (!"markdown".equals(normalizedFormat) && !"md".equals(normalizedFormat)) {
+                throw new InvalidRequestException(
+                        "Desteklenmeyen dışa aktarma biçimi: " + format + ". Geçerli değer: markdown");
+            }
+        }
+        AnalysisResult theResult = analysisResultDAO.findByIdWithSnippet(theAnalysisId);
+        if (theResult == null) {
+            throw new AnalysisResultNotFoundException("Analiz sonucu bulunamadı - " + theAnalysisId);
+        }
+
+        CodeSnippet theSnippet = theResult.getSnippet();
+        String title = theSnippet != null ? safeValue(theSnippet.getTitle()) : "-";
+        String language = theSnippet != null ? safeValue(theSnippet.getLanguage()) : "-";
+        String snippetId = theSnippet != null ? String.valueOf(theSnippet.getId()) : "-";
+        String reviewStatus = theResult.getReviewStatus() != null ? theResult.getReviewStatus().name() : "PENDING";
+        String diff = DiffUtil.unifiedDiff(theResult.getSourceCodeSnapshot(), theResult.getModernizedExample());
+
+        StringBuilder md = new StringBuilder();
+        md.append("# RefactorLab Analiz Raporu (#").append(theResult.getId()).append(")\n\n");
+        md.append("- **Başlık:** ").append(title).append('\n');
+        md.append("- **Dil:** ").append(language).append('\n');
+        md.append("- **Kod Parçası ID:** ").append(snippetId).append('\n');
+        md.append("- **Analiz Motoru:** ").append(safeValue(theResult.getEngineName())).append('\n');
+        md.append("- **Oluşturulma:** ").append(theResult.getCreatedAt() != null ? theResult.getCreatedAt() : "-").append('\n');
+        md.append("- **İnceleme Durumu:** ").append(reviewStatus).append('\n');
+        if (theResult.getReviewedBy() != null && !theResult.getReviewedBy().isBlank()) {
+            md.append("- **İnceleyen:** ").append(theResult.getReviewedBy()).append('\n');
+        }
+        if (theResult.getReviewedAt() != null) {
+            md.append("- **İnceleme Tarihi:** ").append(theResult.getReviewedAt()).append('\n');
+        }
+        if (theResult.getReviewComment() != null && !theResult.getReviewComment().isBlank()) {
+            md.append("- **İnceleme Notu:** ").append(theResult.getReviewComment()).append('\n');
+        }
+
+        md.append("\n## Tespit Edilen Kod Kokuları\n\n")
+                .append(safeValue(theResult.getDetectedSmells())).append('\n');
+        md.append("\n## Önerilen Refactoring Teknikleri\n\n")
+                .append(safeValue(theResult.getSuggestedTechniques())).append('\n');
+        md.append("\n## Big-O Karmaşıklık Tahmini\n\n");
+        md.append("- **Önce:** ").append(safeValue(theResult.getComplexityBefore())).append('\n');
+        md.append("- **Sonra:** ").append(safeValue(theResult.getComplexityAfter())).append('\n');
+        md.append("\n## Modernizasyon İpucu\n\n")
+                .append(safeValue(theResult.getModernizationHint())).append('\n');
+        md.append("\n## Unified Diff\n\n```diff\n")
+                .append(diff.isEmpty() ? "# Fark bulunamadı." : diff)
+                .append("\n```\n");
+        return md.toString();
+    }
+
+    @Override
     @Transactional
     public AnalysisResult review(int theAnalysisId, AnalysisReviewRequest theRequest, String theReviewerUsername) {
         if (theRequest == null || theRequest.status() == null || theRequest.status() == ReviewStatus.PENDING) {
@@ -191,6 +258,7 @@ public class AnalysisServiceImpl implements AnalysisService {
                 : theSnippet.getLanguage().trim();
         AnalysisResult theResult = new AnalysisResult();
         theResult.setSnippet(theSnippet);
+        theResult.setSourceCodeSnapshot(theSnippet.getSourceCode());
         theResult.setEngineName("UnsupportedLanguage");
         theResult.setDetectedSmells("No obvious smell");
         theResult.setSuggestedTechniques("No refactoring needed");
@@ -209,5 +277,9 @@ public class AnalysisServiceImpl implements AnalysisService {
             throw new CodeSnippetNotFoundException("Code snippet id not found - " + theSnippetId);
         }
         return theSnippet;
+    }
+
+    private static String safeValue(String value) {
+        return (value == null || value.isBlank()) ? "-" : value;
     }
 }

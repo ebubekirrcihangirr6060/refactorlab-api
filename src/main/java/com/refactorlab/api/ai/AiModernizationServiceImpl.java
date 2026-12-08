@@ -1,6 +1,7 @@
 package com.refactorlab.api.ai;
 
 import com.refactorlab.api.common.AnalysisEngine;
+import com.refactorlab.api.common.DiffUtil;
 import com.refactorlab.api.common.RefactoringCatalog;
 import com.refactorlab.api.dao.AnalysisResultDAO;
 import com.refactorlab.api.entity.AnalysisResult;
@@ -325,6 +326,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
             persisted.setSuggestedTechniques(truncate(rag.suggestedTechniques(), MAX_TECHNIQUES_LENGTH));
             persisted.setModernizationHint(explanation);
             persisted.setModernizedExample(modernizedCode);
+            persisted.setSourceCodeSnapshot(snippet.getSourceCode());
             persisted.setComplexityBefore(truncate(complexityBefore, MAX_COMPLEXITY_LENGTH));
             persisted.setComplexityAfter(truncate(complexityAfter, MAX_COMPLEXITY_LENGTH));
             persisted.setCreatedAt(LocalDateTime.now(clock));
@@ -332,6 +334,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
             analysisResultDAO.save(persisted);
             analysisId = persisted.getId();
         }
+        String unifiedDiff = DiffUtil.unifiedDiff(snippet.getSourceCode(), modernizedCode);
         return new AiModernizationResponse(
                 snippet.getId(),
                 aiUsed,
@@ -342,7 +345,8 @@ public class AiModernizationServiceImpl implements AiModernizationService {
                 explanation,
                 complexityBefore,
                 complexityAfter,
-                analysisId
+                analysisId,
+                unifiedDiff
         );
     }
 

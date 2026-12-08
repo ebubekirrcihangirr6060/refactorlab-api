@@ -17,12 +17,16 @@ import javax.sql.DataSource;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -88,5 +92,74 @@ class AnalysisReviewRestControllerSecurityTest {
         mvc.perform(get("/api/analyses?size=101").with(user("viewer").roles("VIEWER")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void getSingleAnalysisRequiresAuthAndReturnsDtoForViewer() throws Exception {
+        mvc.perform(get("/api/analyses/9"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+        verifyNoInteractions(analysisService);
+
+        AnalysisResultResponse item = new AnalysisResultResponse(
+                9, 5, "SqlQuerySmellEngine", "Select Star", "Select Only Needed Columns",
+                "hint", "SELECT id FROM t;", "O(n)", "O(log n)",
+                LocalDateTime.now(), ReviewStatus.PENDING, null, null, null,
+                "SELECT * FROM t;", "--- before\n+++ after\n@@ -1,1 +1,1 @@\n-SELECT * FROM t;\n+SELECT id FROM t;");
+        when(analysisService.findById(9)).thenReturn(item);
+
+        mvc.perform(get("/api/analyses/9").with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(9))
+                .andExpect(jsonPath("$.snippetId").value(5))
+                .andExpect(jsonPath("$.unifiedDiff").value(containsString("+SELECT id FROM t;")));
+
+        verify(analysisService).findById(9);
+    }
+
+    @Test
+    void getSingleAnalysisMissingReturns404() throws Exception {
+        when(analysisService.findById(999)).thenThrow(new AnalysisResultNotFoundException("Analiz sonucu bulunamadı - 999"));
+
+        mvc.perform(get("/api/analyses/999").with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void exportAnalysisRequiresAuthAndReturnsMarkdownAttachmentForViewer() throws Exception {
+        mvc.perform(get("/api/analyses/9/export"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+        verifyNoInteractions(analysisService);
+
+        when(analysisService.exportMarkdown(9, "markdown"))
+                .thenReturn("# RefactorLab Analiz Raporu (#9)\n\n```diff\n-old\n+new\n```\n");
+
+        mvc.perform(get("/api/analyses/9/export").with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("text/markdown")))
+                .andExpect(header().string("Content-Disposition", containsString("attachment")))
+                .andExpect(header().string("Content-Disposition", containsString("analysis-9.md")))
+                .andExpect(content().string(containsString("```diff")));
+
+        verify(analysisService).exportMarkdown(9, "markdown");
+    }
+
+    @Test
+    void exportAnalysisReturns400OnUnsupportedFormatAnd404WhenMissing() throws Exception {
+        when(analysisService.exportMarkdown(9, "pdf"))
+                .thenThrow(new InvalidRequestException("Desteklenmeyen dışa aktarma biçimi: pdf"));
+
+        mvc.perform(get("/api/analyses/9/export?format=pdf").with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        when(analysisService.exportMarkdown(999, "markdown"))
+                .thenThrow(new AnalysisResultNotFoundException("Analiz sonucu bulunamadı - 999"));
+
+        mvc.perform(get("/api/analyses/999/export").with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 }

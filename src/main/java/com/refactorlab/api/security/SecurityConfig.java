@@ -46,6 +46,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/analyses", "/api/analyses/**").hasRole("VIEWER")
                 .requestMatchers(HttpMethod.PATCH, "/api/analyses/**").hasRole("REVIEWER")
 
+                // İstatistik özeti yalnızca VIEWER
+                .requestMatchers(HttpMethod.GET, "/api/stats").hasRole("VIEWER")
+
                 // Kod parçaları
                 .requestMatchers(HttpMethod.GET, "/api/**").hasRole("VIEWER")
                 .requestMatchers(HttpMethod.POST, "/api/**").hasRole("DEVELOPER")

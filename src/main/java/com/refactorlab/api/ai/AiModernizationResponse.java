@@ -18,7 +18,8 @@ public record AiModernizationResponse(
         String complexityBefore,
         String complexityAfter,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        Integer analysisId
+        Integer analysisId,
+        String unifiedDiff
 ) {
     public AiModernizationResponse(
             int snippetId,
@@ -32,6 +33,22 @@ public record AiModernizationResponse(
             String complexityAfter
     ) {
         this(snippetId, aiUsed, model, retrievedContext, detectedSmells,
-                modernizedCode, explanation, complexityBefore, complexityAfter, null);
+                modernizedCode, explanation, complexityBefore, complexityAfter, null, "");
+    }
+
+    public AiModernizationResponse(
+            int snippetId,
+            boolean aiUsed,
+            String model,
+            List<String> retrievedContext,
+            String detectedSmells,
+            String modernizedCode,
+            String explanation,
+            String complexityBefore,
+            String complexityAfter,
+            Integer analysisId
+    ) {
+        this(snippetId, aiUsed, model, retrievedContext, detectedSmells,
+                modernizedCode, explanation, complexityBefore, complexityAfter, analysisId, "");
     }
 }

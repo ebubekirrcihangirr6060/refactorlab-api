@@ -28,6 +28,7 @@ class AnalysisResultMapperTest {
         e.setSuggestedTechniques("Batch");
         e.setModernizationHint("hint");
         e.setModernizedExample("example");
+        e.setSourceCodeSnapshot("old");
         e.setComplexityBefore("O(n^2)");
         e.setComplexityAfter("O(n)");
         LocalDateTime now = LocalDateTime.now();
@@ -37,7 +38,8 @@ class AnalysisResultMapperTest {
 
         assertThat(r).isEqualTo(new AnalysisResultResponse(3, 42, "JavaCodeSmellEngine", "N+1", "Batch",
                 "hint", "example", "O(n^2)", "O(n)", now,
-                e.getReviewStatus(), null, null, null));
+                e.getReviewStatus(), null, null, null,
+                "old", "--- before\n+++ after\n@@ -1,1 +1,1 @@\n-old\n+example"));
     }
 
     @Test
