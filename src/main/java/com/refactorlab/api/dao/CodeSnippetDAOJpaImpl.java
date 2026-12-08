@@ -5,7 +5,9 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 // Veri erişimi EntityManager ile elle yazılır (Spring Data JPA KULLANILMAZ)
@@ -69,41 +71,72 @@ public class CodeSnippetDAOJpaImpl implements CodeSnippetDAO {
         }
     }
 
-    // SAYFALAMA: beyaz listeden sıralama alanı + parametreli dil filtresi
+    // SAYFALAMA: beyaz listeden sıralama alanı + parametreli filtreler
     @Override
-    public List<CodeSnippet> findPage(String language, String sortField, boolean asc, int offset, int limit) {
+    public List<CodeSnippet> findPage(String language, String complexity, String bottleneck,
+                                      String sortField, boolean asc, int offset, int limit) {
         String safeSortField = sortField != null ? ALLOWED_SORT_FIELDS.get(sortField) : null;
         if (safeSortField == null) {
             throw new IllegalArgumentException("Invalid sort field: " + sortField);
         }
         String dir = asc ? "ASC" : "DESC";
         // ikincil sıralama (id): eşit değerlerde sayfalar arası tutarlı sonuç için
-        String orderBy = "id".equals(safeSortField) ? "id " + dir : safeSortField + " " + dir + ", id ASC";
-        boolean hasLanguage = language != null && !language.isBlank();
-        String jpql = hasLanguage
-                ? "FROM CodeSnippet WHERE language = :language ORDER BY " + orderBy
-                : "FROM CodeSnippet ORDER BY " + orderBy;
+        String orderBy = "id".equals(safeSortField) ? "s.id " + dir : "s." + safeSortField + " " + dir + ", s.id ASC";
+        String whereClause = buildWhereClause(language, complexity, bottleneck);
+        String jpql = "SELECT s FROM CodeSnippet s" + whereClause + " ORDER BY " + orderBy;
         TypedQuery<CodeSnippet> theQuery = entityManager.createQuery(jpql, CodeSnippet.class);
-        if (hasLanguage) {
-            theQuery.setParameter("language", language);
-        }
+        bindFilterParameters(theQuery, language, complexity, bottleneck);
         theQuery.setFirstResult(offset);
         theQuery.setMaxResults(limit);
         return theQuery.getResultList();
     }
 
-    // SAYIM: toplam kayıt sayısı (opsiyonel dil filtresi ile)
+    // SAYIM: toplam kayıt sayısı (opsiyonel filtreler ile)
     @Override
-    public long count(String language) {
-        boolean hasLanguage = language != null && !language.isBlank();
-        String jpql = hasLanguage
-                ? "SELECT COUNT(c) FROM CodeSnippet c WHERE c.language = :language"
-                : "SELECT COUNT(c) FROM CodeSnippet c";
+    public long count(String language, String complexity, String bottleneck) {
+        String whereClause = buildWhereClause(language, complexity, bottleneck);
+        String jpql = "SELECT COUNT(s) FROM CodeSnippet s" + whereClause;
         TypedQuery<Long> theQuery = entityManager.createQuery(jpql, Long.class);
-        if (hasLanguage) {
-            theQuery.setParameter("language", language);
-        }
+        bindFilterParameters(theQuery, language, complexity, bottleneck);
         Long result = theQuery.getSingleResult();
         return result != null ? result : 0L;
+    }
+
+    private String buildWhereClause(String language, String complexity, String bottleneck) {
+        List<String> predicates = new ArrayList<>();
+        if (hasText(language)) {
+            predicates.add("s.language = :language");
+        }
+        if (hasText(complexity)) {
+            predicates.add("s.complexityLevel = :complexity");
+        }
+        if (hasText(bottleneck)) {
+            predicates.add("EXISTS (SELECT a.id FROM AnalysisResult a WHERE a.snippet = s AND LOWER(a.detectedSmells) LIKE :bottleneck ESCAPE '!')");
+        }
+        return predicates.isEmpty() ? "" : " WHERE " + String.join(" AND ", predicates);
+    }
+
+    private void bindFilterParameters(TypedQuery<?> query, String language, String complexity, String bottleneck) {
+        if (hasText(language)) {
+            query.setParameter("language", language);
+        }
+        if (hasText(complexity)) {
+            query.setParameter("complexity", complexity);
+        }
+        if (hasText(bottleneck)) {
+            query.setParameter("bottleneck", toLikePattern(bottleneck));
+        }
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private String toLikePattern(String text) {
+        String escaped = text.toLowerCase(Locale.ROOT)
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+        return "%" + escaped + "%";
     }
 }

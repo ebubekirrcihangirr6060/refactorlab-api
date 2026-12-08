@@ -30,7 +30,8 @@ class AnalysisResultMapperTest {
         AnalysisResultResponse r = AnalysisResultMapper.toResponse(e);
 
         assertThat(r).isEqualTo(new AnalysisResultResponse(3, 42, "JavaCodeSmellEngine", "N+1", "Batch",
-                "hint", "example", "O(n^2)", "O(n)", now));
+                "hint", "example", "O(n^2)", "O(n)", now,
+                e.getReviewStatus(), null, null, null));
     }
 
     @Test

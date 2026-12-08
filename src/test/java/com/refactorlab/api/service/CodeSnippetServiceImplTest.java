@@ -32,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -169,38 +170,38 @@ class CodeSnippetServiceImplTest {
             "0, 10, id, sideways"
     })
     void invalidPaginationParametersAreRejected(int page, int size, String sort, String direction) {
-        assertThatThrownBy(() -> service.findPage(page, size, sort, direction, null))
+        assertThatThrownBy(() -> service.findPage(page, size, sort, direction, null, null, null))
                 .isInstanceOf(InvalidRequestException.class);
-        verify(dao, never()).findPage(any(), anyString(), anyBoolean(), anyInt(), anyInt());
+        verify(dao, never()).findPage(any(), any(), any(), anyString(), anyBoolean(), anyInt(), anyInt());
     }
 
     @Test
     void hugeOffsetIsRejected() {
-        assertThatThrownBy(() -> service.findPage(Integer.MAX_VALUE, 100, "id", "asc", null))
+        assertThatThrownBy(() -> service.findPage(Integer.MAX_VALUE, 100, "id", "asc", null, null, null))
                 .isInstanceOf(InvalidRequestException.class);
     }
 
     @Test
     void validPageIsMappedAndPagesAreComputed() {
-        when(dao.count("SQL")).thenReturn(25L);
-        when(dao.findPage("SQL", "title", false, 10, 10)).thenReturn(List.of(snippetOwnedBy("developer")));
+        when(dao.count("SQL", null, null)).thenReturn(25L);
+        when(dao.findPage("SQL", null, null, "title", false, 10, 10)).thenReturn(List.of(snippetOwnedBy("developer")));
 
-        PageResponse<CodeSnippetResponse> page = service.findPage(1, 10, "title", "DESC", " sql ");
+        PageResponse<CodeSnippetResponse> page = service.findPage(1, 10, "title", "DESC", " sql ", null, null);
 
         assertThat(page.totalElements()).isEqualTo(25);
         assertThat(page.totalPages()).isEqualTo(3);
         assertThat(page.page()).isEqualTo(1);
         assertThat(page.content()).hasSize(1);
         assertThat(page.content().get(0).ownerUsername()).isEqualTo("developer");
-        verify(dao).findPage(eq("SQL"), eq("title"), eq(false), eq(10), eq(10));
+        verify(dao).findPage(eq("SQL"), isNull(), isNull(), eq("title"), eq(false), eq(10), eq(10));
     }
 
     @Test
     void emptyResultHasZeroPages() {
-        when(dao.count(null)).thenReturn(0L);
-        when(dao.findPage(null, "id", true, 0, 10)).thenReturn(List.of());
+        when(dao.count(null, null, null)).thenReturn(0L);
+        when(dao.findPage(null, null, null, "id", true, 0, 10)).thenReturn(List.of());
 
-        PageResponse<CodeSnippetResponse> page = service.findPage(0, 10, "id", "asc", "  ");
+        PageResponse<CodeSnippetResponse> page = service.findPage(0, 10, "id", "asc", "  ", " ", "");
 
         assertThat(page.totalPages()).isZero();
         assertThat(page.content()).isEmpty();
@@ -208,21 +209,67 @@ class CodeSnippetServiceImplTest {
 
     @Test
     void unknownLanguageFilterThrowsInvalidRequest() {
-        assertThatThrownBy(() -> service.findPage(0, 10, "id", "asc", "COBOL"))
+        assertThatThrownBy(() -> service.findPage(0, 10, "id", "asc", "COBOL", null, null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("COBOL");
-        verify(dao, never()).count(any());
-        verify(dao, never()).findPage(any(), anyString(), anyBoolean(), anyInt(), anyInt());
+        verify(dao, never()).count(any(), any(), any());
+        verify(dao, never()).findPage(any(), any(), any(), anyString(), anyBoolean(), anyInt(), anyInt());
     }
 
     @Test
     void lowercaseValidLanguageFilterIsAccepted() {
-        when(dao.count("JAVA")).thenReturn(0L);
-        when(dao.findPage("JAVA", "id", true, 0, 10)).thenReturn(List.of());
+        when(dao.count("JAVA", null, null)).thenReturn(0L);
+        when(dao.findPage("JAVA", null, null, "id", true, 0, 10)).thenReturn(List.of());
 
-        PageResponse<CodeSnippetResponse> page = service.findPage(0, 10, "id", "asc", "java");
+        PageResponse<CodeSnippetResponse> page = service.findPage(0, 10, "id", "asc", "java", null, null);
 
         assertThat(page.content()).isEmpty();
-        verify(dao).findPage(eq("JAVA"), eq("id"), eq(true), eq(0), eq(10));
+        verify(dao).findPage(eq("JAVA"), isNull(), isNull(), eq("id"), eq(true), eq(0), eq(10));
+    }
+
+    @Test
+    void unknownComplexityFilterThrowsInvalidRequest() {
+        assertThatThrownBy(() -> service.findPage(0, 10, "id", "asc", null, "EXTREME", null))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("EXTREME")
+                .hasMessageContaining("LOW")
+                .hasMessageContaining("MEDIUM")
+                .hasMessageContaining("HIGH");
+        verify(dao, never()).count(any(), any(), any());
+        verify(dao, never()).findPage(any(), any(), any(), anyString(), anyBoolean(), anyInt(), anyInt());
+    }
+
+    @Test
+    void lowercaseValidComplexityFilterIsAccepted() {
+        when(dao.count(null, "HIGH", null)).thenReturn(0L);
+        when(dao.findPage(null, "HIGH", null, "id", true, 0, 10)).thenReturn(List.of());
+
+        PageResponse<CodeSnippetResponse> page = service.findPage(0, 10, "id", "asc", null, " high ", null);
+
+        assertThat(page.content()).isEmpty();
+        verify(dao).count(isNull(), eq("HIGH"), isNull());
+        verify(dao).findPage(isNull(), eq("HIGH"), isNull(), eq("id"), eq(true), eq(0), eq(10));
+    }
+
+    @Test
+    void bottleneckOver50CharsThrowsInvalidRequest() {
+        String tooLong = "a".repeat(51);
+        assertThatThrownBy(() -> service.findPage(0, 10, "id", "asc", null, null, tooLong))
+                .isInstanceOf(InvalidRequestException.class);
+        verify(dao, never()).count(any(), any(), any());
+        verify(dao, never()).findPage(any(), any(), any(), anyString(), anyBoolean(), anyInt(), anyInt());
+    }
+
+    @Test
+    void combinedFiltersAreNormalizedAndPassedToDao() {
+        when(dao.count("JAVA", "MEDIUM", "N+1")).thenReturn(1L);
+        when(dao.findPage("JAVA", "MEDIUM", "N+1", "id", true, 0, 10)).thenReturn(List.of(snippetOwnedBy("developer")));
+
+        PageResponse<CodeSnippetResponse> page = service.findPage(0, 10, "id", "asc", "java", "medium", " N+1 ");
+
+        assertThat(page.totalElements()).isEqualTo(1);
+        assertThat(page.content()).hasSize(1);
+        verify(dao).count(eq("JAVA"), eq("MEDIUM"), eq("N+1"));
+        verify(dao).findPage(eq("JAVA"), eq("MEDIUM"), eq("N+1"), eq("id"), eq(true), eq(0), eq(10));
     }
 }

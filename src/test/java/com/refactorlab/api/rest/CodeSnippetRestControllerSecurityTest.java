@@ -69,7 +69,7 @@ class CodeSnippetRestControllerSecurityTest {
 
     @Test
     void listReturnsPageShape() throws Exception {
-        when(snippetService.findPage(anyInt(), anyInt(), any(), any(), any()))
+        when(snippetService.findPage(anyInt(), anyInt(), any(), any(), any(), any(), any()))
                 .thenReturn(new PageResponse<>(List.of(), 0, 10, 0, 0));
         mvc.perform(get("/api/snippets").with(user("viewer").roles("VIEWER")))
                 .andExpect(status().isOk())
@@ -79,7 +79,7 @@ class CodeSnippetRestControllerSecurityTest {
 
     @Test
     void invalidSortReturns400() throws Exception {
-        when(snippetService.findPage(anyInt(), anyInt(), any(), any(), any()))
+        when(snippetService.findPage(anyInt(), anyInt(), any(), any(), any(), any(), any()))
                 .thenThrow(new InvalidRequestException("bad sort"));
         mvc.perform(get("/api/snippets?sort=password").with(user("viewer").roles("VIEWER")))
                 .andExpect(status().isBadRequest());

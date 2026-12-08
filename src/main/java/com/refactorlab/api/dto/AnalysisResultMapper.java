@@ -22,7 +22,11 @@ public final class AnalysisResultMapper {
                 entity.getModernizedExample(),
                 entity.getComplexityBefore(),
                 entity.getComplexityAfter(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getReviewStatus(),
+                entity.getReviewedBy(),
+                entity.getReviewedAt(),
+                entity.getReviewComment()
         );
     }
 }

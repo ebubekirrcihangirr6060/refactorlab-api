@@ -5,12 +5,18 @@ import com.refactorlab.api.common.RefactoringCatalog;
 import com.refactorlab.api.dao.AnalysisResultDAO;
 import com.refactorlab.api.dao.CodeSnippetDAO;
 import com.refactorlab.api.dao.RefactoringRuleDAO;
+import com.refactorlab.api.dto.AnalysisReviewRequest;
 import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.entity.CodeSnippet;
 import com.refactorlab.api.entity.RefactoringRule;
+import com.refactorlab.api.entity.ReviewStatus;
+import com.refactorlab.api.rest.AnalysisResultNotFoundException;
 import com.refactorlab.api.rest.CodeSnippetNotFoundException;
+import com.refactorlab.api.rest.InvalidRequestException;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -88,6 +94,7 @@ public class AnalysisServiceImpl implements AnalysisService {
         theResult.setModernizationHint(theHints.isEmpty() ? "Code looks clean." : String.join(" ", theHints));
         theResult.setModernizedExample(theExamples.isEmpty() ? "No refactoring needed." : String.join("\n\n", theExamples));
         theResult.setCreatedAt(LocalDateTime.now());
+        theResult.setReviewStatus(ReviewStatus.PENDING);
         analysisResultDAO.save(theResult);
         return theResult;
     }
@@ -96,6 +103,41 @@ public class AnalysisServiceImpl implements AnalysisService {
     public List<AnalysisResult> findBySnippetId(int theSnippetId) {
         findSnippet(theSnippetId);
         return analysisResultDAO.findBySnippetId(theSnippetId);
+    }
+
+    @Override
+    public List<AnalysisResult> findAll() {
+        return analysisResultDAO.findAll();
+    }
+
+    @Override
+    public List<AnalysisResult> findByStatus(ReviewStatus theStatus) {
+        return analysisResultDAO.findByStatus(theStatus);
+    }
+
+    @Override
+    @Transactional
+    public AnalysisResult review(int theAnalysisId, AnalysisReviewRequest theRequest, String theReviewerUsername) {
+        if (theRequest == null || theRequest.status() == null || theRequest.status() == ReviewStatus.PENDING) {
+            throw new InvalidRequestException("İnceleme durumu yalnızca APPROVED veya REJECTED olabilir");
+        }
+        AnalysisResult theResult = analysisResultDAO.findById(theAnalysisId);
+        if (theResult == null) {
+            throw new AnalysisResultNotFoundException("Analiz sonucu bulunamadı - " + theAnalysisId);
+        }
+        String theReviewer = theReviewerUsername;
+        if (theReviewer == null || theReviewer.isBlank()) {
+            Authentication theAuthentication = SecurityContextHolder.getContext().getAuthentication();
+            if (theAuthentication != null) {
+                theReviewer = theAuthentication.getName();
+            }
+        }
+        theResult.setReviewStatus(theRequest.status());
+        theResult.setReviewedBy(theReviewer);
+        theResult.setReviewedAt(LocalDateTime.now());
+        theResult.setReviewComment(theRequest.comment());
+        analysisResultDAO.update(theResult);
+        return theResult;
     }
 
     private CodeSnippet findSnippet(int theSnippetId) {

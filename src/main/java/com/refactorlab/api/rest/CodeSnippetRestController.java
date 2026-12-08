@@ -46,7 +46,7 @@ public class CodeSnippetRestController {
         analysisService = theAnalysisService;
     }
 
-    @Operation(summary = "Tüm kod parçalarını sayfalı listele (opsiyonel ?language=SQL filtresi ve sıralama)")
+    @Operation(summary = "Tüm kod parçalarını sayfalı listele (opsiyonel language, complexity, bottleneck filtreleri ve sıralama)")
     @GetMapping
     public PageResponse<CodeSnippetResponse> findAll(
             @Parameter(description = "Sayfa numarası (0 tabanlı, >= 0)", example = "0")
@@ -58,8 +58,12 @@ public class CodeSnippetRestController {
             @Parameter(description = "Sıralama yönü: asc veya desc", example = "asc")
             @RequestParam(defaultValue = "asc") String direction,
             @Parameter(description = "Opsiyonel dil filtresi (örn. JAVA, SQL)", example = "SQL")
-            @RequestParam(required = false) String language) {
-        return codeSnippetService.findPage(page, size, sort, direction, language);
+            @RequestParam(required = false) String language,
+            @Parameter(description = "Opsiyonel karmaşıklık seviyesi filtresi (LOW, MEDIUM, HIGH)", example = "HIGH")
+            @RequestParam(required = false) String complexity,
+            @Parameter(description = "Opsiyonel darboğaz/kod kokusu metin filtresi (en fazla 50 karakter)", example = "N+1")
+            @RequestParam(required = false) String bottleneck) {
+        return codeSnippetService.findPage(page, size, sort, direction, language, complexity, bottleneck);
     }
 
     @Operation(summary = "Kimliğe göre tek kod parçası getir")

@@ -1,5 +1,7 @@
 package com.refactorlab.api.dto;
 
+import com.refactorlab.api.entity.ReviewStatus;
+
 import java.time.LocalDateTime;
 
 public record AnalysisResultResponse(
@@ -12,6 +14,10 @@ public record AnalysisResultResponse(
         String modernizedExample,
         String complexityBefore,
         String complexityAfter,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        ReviewStatus reviewStatus,
+        String reviewedBy,
+        LocalDateTime reviewedAt,
+        String reviewComment
 ) {
 }

@@ -46,6 +46,12 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
             "JAVA", "SQL", "JPQL", "KOTLIN", "CSHARP", "PYTHON"
     );
 
+    private static final Set<String> ALLOWED_COMPLEXITIES = Set.of(
+            "LOW", "MEDIUM", "HIGH"
+    );
+
+    private static final int MAX_BOTTLENECK_LENGTH = 50;
+
     private final CodeSnippetDAO codeSnippetDAO;
     private final AnalysisResultDAO analysisResultDAO;
     private final JsonMapper jsonMapper;
@@ -76,7 +82,8 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
     }
 
     @Override
-    public PageResponse<CodeSnippetResponse> findPage(int page, int size, String sort, String direction, String language) {
+    public PageResponse<CodeSnippetResponse> findPage(int page, int size, String sort, String direction,
+                                                      String language, String complexity, String bottleneck) {
         if (page < 0) {
             throw new InvalidRequestException("Sayfa numarası (page) 0 veya daha büyük olmalıdır.");
         }
@@ -108,10 +115,27 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
                         "Geçersiz dil (language): '" + language + "'. İzin verilen değerler: JAVA, SQL, JPQL, KOTLIN, CSHARP, PYTHON.");
             }
         }
+        String normalizedComplexity = null;
+        if (complexity != null && !complexity.isBlank()) {
+            normalizedComplexity = complexity.trim().toUpperCase(Locale.ROOT);
+            if (!ALLOWED_COMPLEXITIES.contains(normalizedComplexity)) {
+                throw new InvalidRequestException(
+                        "Geçersiz karmaşıklık seviyesi (complexity): '" + complexity + "'. İzin verilen değerler: LOW, MEDIUM, HIGH.");
+            }
+        }
+        String normalizedBottleneck = null;
+        if (bottleneck != null && !bottleneck.isBlank()) {
+            normalizedBottleneck = bottleneck.trim();
+            if (normalizedBottleneck.length() > MAX_BOTTLENECK_LENGTH) {
+                throw new InvalidRequestException(
+                        "Darboğaz filtresi (bottleneck) en fazla " + MAX_BOTTLENECK_LENGTH + " karakter olabilir.");
+            }
+        }
         int offset = page * size;
-        long totalElements = codeSnippetDAO.count(normalizedLanguage);
+        long totalElements = codeSnippetDAO.count(normalizedLanguage, normalizedComplexity, normalizedBottleneck);
         int totalPages = totalElements == 0 ? 0 : (int) ((totalElements + size - 1) / size);
-        List<CodeSnippetResponse> content = codeSnippetDAO.findPage(normalizedLanguage, sortField, asc, offset, size)
+        List<CodeSnippetResponse> content = codeSnippetDAO.findPage(
+                        normalizedLanguage, normalizedComplexity, normalizedBottleneck, sortField, asc, offset, size)
                 .stream()
                 .map(CodeSnippetMapper::toResponse)
                 .toList();

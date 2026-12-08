@@ -35,6 +35,12 @@ public class RefactorLabRestExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, exc.getMessage());
     }
 
+    // 404 - analiz sonucu bulunamadı
+    @ExceptionHandler
+    public ResponseEntity<RefactorLabErrorResponse> handleException(AnalysisResultNotFoundException exc) {
+        return buildResponse(HttpStatus.NOT_FOUND, exc.getMessage());
+    }
+
     // 404 - olmayan URL
     @ExceptionHandler
     public ResponseEntity<RefactorLabErrorResponse> handleException(NoResourceFoundException exc) {

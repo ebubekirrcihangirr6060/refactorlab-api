@@ -42,6 +42,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/rules", "/api/rules/**").hasRole("VIEWER")
                 .requestMatchers("/api/rules", "/api/rules/**").hasRole("REVIEWER")
 
+                // Analiz inceleme onay/ret işlemleri yalnızca REVIEWER
+                .requestMatchers(HttpMethod.GET, "/api/analyses", "/api/analyses/**").hasRole("VIEWER")
+                .requestMatchers(HttpMethod.PATCH, "/api/analyses/**").hasRole("REVIEWER")
+
                 // Kod parçaları
                 .requestMatchers(HttpMethod.GET, "/api/**").hasRole("VIEWER")
                 .requestMatchers(HttpMethod.POST, "/api/**").hasRole("DEVELOPER")

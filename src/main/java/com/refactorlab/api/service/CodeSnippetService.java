@@ -23,5 +23,6 @@ public interface CodeSnippetService {
 
     void deleteById(int theId);
 
-    PageResponse<CodeSnippetResponse> findPage(int page, int size, String sort, String direction, String language);
+    PageResponse<CodeSnippetResponse> findPage(int page, int size, String sort, String direction,
+                                               String language, String complexity, String bottleneck);
 }

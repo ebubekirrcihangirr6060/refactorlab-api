@@ -53,6 +53,10 @@ CREATE TABLE IF NOT EXISTS analysis_result (
   complexity_before VARCHAR(20),
   complexity_after VARCHAR(20),
   created_at DATETIME(6),
+  review_status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  reviewed_by VARCHAR(50),
+  reviewed_at DATETIME(6),
+  review_comment VARCHAR(500),
   PRIMARY KEY (id),
   FOREIGN KEY (snippet_id) REFERENCES code_snippet (id)
 );

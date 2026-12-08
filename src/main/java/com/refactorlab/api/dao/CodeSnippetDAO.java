@@ -18,7 +18,8 @@ public interface CodeSnippetDAO {
 
     void deleteById(int theId);
 
-    List<CodeSnippet> findPage(String language, String sortField, boolean asc, int offset, int limit);
+    List<CodeSnippet> findPage(String language, String complexity, String bottleneck,
+                               String sortField, boolean asc, int offset, int limit);
 
-    long count(String language);
+    long count(String language, String complexity, String bottleneck);
 }
