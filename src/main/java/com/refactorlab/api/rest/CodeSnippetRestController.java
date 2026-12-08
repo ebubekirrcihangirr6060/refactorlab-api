@@ -1,10 +1,11 @@
 package com.refactorlab.api.rest;
 
+import com.refactorlab.api.dto.AnalysisResultMapper;
+import com.refactorlab.api.dto.AnalysisResultResponse;
 import com.refactorlab.api.dto.CodeSnippetMapper;
 import com.refactorlab.api.dto.CodeSnippetRequest;
 import com.refactorlab.api.dto.CodeSnippetResponse;
 import com.refactorlab.api.dto.PageResponse;
-import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.service.AnalysisService;
 import com.refactorlab.api.service.CodeSnippetService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -109,13 +110,16 @@ public class CodeSnippetRestController {
     @Operation(summary = "Kod parçasını analiz et: kod kokuları, refactoring tekniği, Big-O tahmini")
     @PostMapping("/{snippetId}/analyses")
     @ResponseStatus(HttpStatus.CREATED)
-    public AnalysisResult analyzeSnippet(@PathVariable int snippetId) {
-        return analysisService.analyzeSnippet(snippetId);
+    public AnalysisResultResponse analyzeSnippet(@PathVariable int snippetId) {
+        return AnalysisResultMapper.toResponse(analysisService.analyzeSnippet(snippetId));
     }
 
     @Operation(summary = "Kod parçasının analiz (revizyon) geçmişi")
     @GetMapping("/{snippetId}/analyses")
-    public List<AnalysisResult> getAnalyses(@PathVariable int snippetId) {
-        return analysisService.findBySnippetId(snippetId);
+    public List<AnalysisResultResponse> getAnalyses(@PathVariable int snippetId) {
+        return analysisService.findBySnippetId(snippetId)
+                .stream()
+                .map(AnalysisResultMapper::toResponse)
+                .toList();
     }
 }

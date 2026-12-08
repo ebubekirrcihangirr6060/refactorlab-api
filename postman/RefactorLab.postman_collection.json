@@ -486,7 +486,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 201\", function () { pm.response.to.have.status(201); });",
-                  "pm.test(\"modernizedExample var\", function () { pm.expect(pm.response.json()).to.have.property(\"modernizedExample\"); });"
+                  "pm.test(\"modernizedExample var\", function () { pm.expect(pm.response.json()).to.have.property(\"modernizedExample\"); });",
+                  "pm.test(\"snippetId doner, ic ice snippet yok\", function () { var j = pm.response.json(); pm.expect(j.snippetId).to.eql(parseInt(pm.collectionVariables.get(\"snippetId\"))); pm.expect(j).to.not.have.property(\"snippet\"); });"
                 ]
               }
             }
@@ -531,7 +532,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Her kayitta snippetId var, snippet yok\", function () { var arr = pm.response.json(); pm.expect(arr).to.be.an(\"array\").that.is.not.empty; arr.forEach(function (r) { pm.expect(r.snippetId).to.eql(parseInt(pm.collectionVariables.get(\"snippetId\"))); pm.expect(r).to.not.have.property(\"snippet\"); }); });"
                 ]
               }
             }
@@ -695,6 +697,56 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 - Geçersiz language filtresi - GET /api/snippets?language=COBOL",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{viewerUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/snippets?language=COBOL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "snippets"
+              ],
+              "query": [
+                {
+                  "key": "language",
+                  "value": "COBOL"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Hata govdesi\", function () { var j = pm.response.json(); pm.expect(j.status).to.eql(400); pm.expect(j).to.have.property(\"message\"); });"
                 ]
               }
             }

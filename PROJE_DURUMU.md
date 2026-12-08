@@ -16,7 +16,7 @@
 ```
 src/main/java/com/refactorlab/api/
   RefactorlabApiApplication.java
-  dto/      CodeSnippetRequest/Response, PageResponse, CodeSnippetMapper (snippet uçları)
+  dto/      CodeSnippetRequest/Response, PageResponse, CodeSnippetMapper, AnalysisResultResponse + AnalysisResultMapper (snippet ve analiz uçları)
   entity/   CodeSnippet, RefactoringRule, AnalysisResult, User, Role
   dao/      *DAO (arayüz) + *DAOJpaImpl (@Repository, EntityManager)
   service/  *Service (arayüz) + *ServiceImpl (@Service, @Transactional)
@@ -87,7 +87,7 @@ Yollar `src/main/java/com/refactorlab/api/` altındadır.
 ## 6. Hoca geri bildirimi sonrası değişiklikler
 - **Bağımlılık:** `spring-boot-starter-data-jpa` kaldırıldı; yerine `spring-boot-hibernate` + `spring-boot-starter-jdbc` (Spring Data sınıf yolunda yok; EntityManager + `@Transactional` aynen çalışır). Test bağımlılığı `spring-boot-starter-test`.
 - **Sahiplik kuralı:** DEVELOPER yalnızca kendi kod parçasını PUT/PATCH edebilir, REVIEWER hepsini; aksi halde 403 (`SnippetAccessDeniedException` → `RefactorLabRestExceptionHandler`). Kontrol: `CodeSnippetServiceImpl.verifyOwnership`.
-- **DTO katmanı:** `dto/` paketi (`CodeSnippetRequest` doğrulamalı, `CodeSnippetResponse`, `PageResponse<T>`, `CodeSnippetMapper`). Snippet uçları entity yerine DTO döner/alır; id/ownerUsername/createdAt istemciden alınmaz.
+- **DTO katmanı:** `dto/` paketi (`CodeSnippetRequest` doğrulamalı, `CodeSnippetResponse`, `PageResponse<T>`, `CodeSnippetMapper`). Snippet ve analiz uçları entity yerine DTO döner (analiz yanıtı `AnalysisResultResponse`: iç içe snippet yerine `snippetId`); `GET /api/snippets?language=` bilinmeyen dili 400 ile reddeder; id/ownerUsername/createdAt istemciden alınmaz.
 - **Sayfalama:** `GET /api/snippets?page&size&sort&direction&language`. size 1-100, sort beyaz liste (id/title/language/createdAt), direction asc/desc; hatalı değer 400. DAO'da JPQL sıralaması beyaz listeden, dil filtresi parametreli; eşit değerlerde tutarlılık için ikincil `id` sıralaması.
 - **modernizedExample:** analiz sonucuna ve `RefactoringRule`a eklendi (DB kuralı varsa o, yoksa `RefactoringCatalog` örneği). `sql/02-refactorlab-schema.sql` güncellendi.
 - **Profiller / Docker:** `application-dev.properties` (`ddl-auto=update`), `application-prod.properties` (`ddl-auto=validate`, ortam değişkenleri), `Dockerfile` (çok aşamalı, JDK 25), `docker-compose.yml` (MySQL 8.4 + uygulama, `sql/` klasörü ilk kurulumda yüklenir).

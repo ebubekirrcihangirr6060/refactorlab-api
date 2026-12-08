@@ -205,4 +205,24 @@ class CodeSnippetServiceImplTest {
         assertThat(page.totalPages()).isZero();
         assertThat(page.content()).isEmpty();
     }
+
+    @Test
+    void unknownLanguageFilterThrowsInvalidRequest() {
+        assertThatThrownBy(() -> service.findPage(0, 10, "id", "asc", "COBOL"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("COBOL");
+        verify(dao, never()).count(any());
+        verify(dao, never()).findPage(any(), anyString(), anyBoolean(), anyInt(), anyInt());
+    }
+
+    @Test
+    void lowercaseValidLanguageFilterIsAccepted() {
+        when(dao.count("JAVA")).thenReturn(0L);
+        when(dao.findPage("JAVA", "id", true, 0, 10)).thenReturn(List.of());
+
+        PageResponse<CodeSnippetResponse> page = service.findPage(0, 10, "id", "asc", "java");
+
+        assertThat(page.content()).isEmpty();
+        verify(dao).findPage(eq("JAVA"), eq("id"), eq(true), eq(0), eq(10));
+    }
 }

@@ -42,6 +42,10 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
             "createdAt", "createdAt"
     );
 
+    private static final Set<String> ALLOWED_LANGUAGES = Set.of(
+            "JAVA", "SQL", "JPQL", "KOTLIN", "CSHARP", "PYTHON"
+    );
+
     private final CodeSnippetDAO codeSnippetDAO;
     private final AnalysisResultDAO analysisResultDAO;
     private final JsonMapper jsonMapper;
@@ -96,9 +100,14 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
         } else {
             throw new InvalidRequestException("Geçersiz sıralama yönü (direction): '" + direction + "'. İzin verilen değerler: asc, desc.");
         }
-        String normalizedLanguage = (language != null && !language.isBlank())
-                ? language.trim().toUpperCase(Locale.ROOT)
-                : null;
+        String normalizedLanguage = null;
+        if (language != null && !language.isBlank()) {
+            normalizedLanguage = language.trim().toUpperCase(Locale.ROOT);
+            if (!ALLOWED_LANGUAGES.contains(normalizedLanguage)) {
+                throw new InvalidRequestException(
+                        "Geçersiz dil (language): '" + language + "'. İzin verilen değerler: JAVA, SQL, JPQL, KOTLIN, CSHARP, PYTHON.");
+            }
+        }
         int offset = page * size;
         long totalElements = codeSnippetDAO.count(normalizedLanguage);
         int totalPages = totalElements == 0 ? 0 : (int) ((totalElements + size - 1) / size);

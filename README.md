@@ -67,14 +67,14 @@ Parolalar veritabanında **Argon2id** hash'i olarak saklanır.
 ## 6. API uç noktaları
 | Metot | URL | Rol | Açıklama |
 |---|---|---|---|
-| GET | `/api/snippets` | VIEWER | Sayfalı liste: `?page=0&size=10&sort=id&direction=asc&language=SQL` (sort: id/title/language/createdAt; size 1-100; yanıt `PageResponse`: content, page, size, totalElements, totalPages) |
+| GET | `/api/snippets` | VIEWER | Sayfalı liste: `?page=0&size=10&sort=id&direction=asc&language=SQL` (language: JAVA/SQL/JPQL/KOTLIN/CSHARP/PYTHON, büyük/küçük harf fark etmez, bilinmeyen değer → 400; sort: id/title/language/createdAt; size 1-100; yanıt `PageResponse`: content, page, size, totalElements, totalPages) |
 | GET | `/api/snippets/{id}` | VIEWER | Tek kayıt |
 | POST | `/api/snippets` | DEVELOPER | Ekle (201, gövdedeki id yok sayılır) |
 | PUT | `/api/snippets/{id}` | DEVELOPER | Tam güncelleme (DEVELOPER yalnızca kendi kaydını; REVIEWER hepsini; aksi 403) |
 | PATCH | `/api/snippets/{id}` | DEVELOPER | Kısmi güncelleme (gövdede `id`/`ownerUsername`/`createdAt` → 400; sahiplik kuralı PUT ile aynı) |
 | DELETE | `/api/snippets/{id}` | REVIEWER | Sil |
-| POST | `/api/snippets/{id}/analyses` | DEVELOPER | Analiz et (koku, teknik, Big-O) |
-| GET | `/api/snippets/{id}/analyses` | VIEWER | Analiz geçmişi |
+| POST | `/api/snippets/{id}/analyses` | DEVELOPER | Analiz et (koku, teknik, Big-O); yanıt `AnalysisResultResponse` DTO'sudur (`snippetId` içerir, iç içe snippet nesnesi yok) |
+| GET | `/api/snippets/{id}/analyses` | VIEWER | Analiz geçmişi (`AnalysisResultResponse` listesi, `snippetId` ile) |
 | GET | `/api/rules`, `/api/rules/{id}` | VIEWER | Kurallar (`?category=Bloaters`) |
 | POST/PUT/PATCH/DELETE | `/api/rules...` | REVIEWER | Kural yönetimi |
 

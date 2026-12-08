@@ -1,6 +1,8 @@
 package com.refactorlab.api.rest;
 
 import com.refactorlab.api.dto.PageResponse;
+import com.refactorlab.api.entity.AnalysisResult;
+import com.refactorlab.api.entity.CodeSnippet;
 import com.refactorlab.api.security.RefactorLabSecurityErrorHandler;
 import com.refactorlab.api.security.SecurityConfig;
 import com.refactorlab.api.service.AnalysisService;
@@ -89,5 +91,34 @@ class CodeSnippetRestControllerSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"\",\"language\":\"COBOL\",\"sourceCode\":\"x\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    private AnalysisResult analysisFor(int snippetId) {
+        CodeSnippet snippet = new CodeSnippet("T", "JAVA", "x", "LOW", null);
+        snippet.setId(snippetId);
+        AnalysisResult a = new AnalysisResult();
+        a.setId(9);
+        a.setSnippet(snippet);
+        a.setEngineName("JavaCodeSmellEngine");
+        return a;
+    }
+
+    @Test
+    void analyzeReturnsSnippetIdAndNoNestedSnippet() throws Exception {
+        when(analysisService.analyzeSnippet(5)).thenReturn(analysisFor(5));
+        mvc.perform(post("/api/snippets/5/analyses").with(user("developer").roles("VIEWER", "DEVELOPER")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(9))
+                .andExpect(jsonPath("$.snippetId").value(5))
+                .andExpect(jsonPath("$.snippet").doesNotExist());
+    }
+
+    @Test
+    void analysisHistoryReturnsSnippetIdAndNoNestedSnippet() throws Exception {
+        when(analysisService.findBySnippetId(5)).thenReturn(List.of(analysisFor(5)));
+        mvc.perform(get("/api/snippets/5/analyses").with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].snippetId").value(5))
+                .andExpect(jsonPath("$[0].snippet").doesNotExist());
     }
 }
