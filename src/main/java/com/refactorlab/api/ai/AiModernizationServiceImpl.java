@@ -3,6 +3,7 @@ package com.refactorlab.api.ai;
 import com.refactorlab.api.common.AnalysisEngine;
 import com.refactorlab.api.common.DiffUtil;
 import com.refactorlab.api.common.RefactoringCatalog;
+import com.refactorlab.api.config.RefactorLabProperties;
 import com.refactorlab.api.dao.AnalysisResultDAO;
 import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.entity.CodeSnippet;
@@ -12,6 +13,8 @@ import com.refactorlab.api.rest.CodeSnippetNotFoundException;
 import com.refactorlab.api.service.CodeSnippetService;
 import com.refactorlab.api.service.CodeSnippetServiceImpl;
 import com.refactorlab.api.service.RefactoringRuleService;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -55,6 +58,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
 
     private static final Logger logger = LoggerFactory.getLogger(AiModernizationServiceImpl.class);
 
+    static final String METRIC_AI_CALLS = "refactorlab.ai.calls";
     static final int MAX_CACHE_ENTRIES = 200;
     private static final int MAX_COMPLEXITY_LENGTH = 20;
     private static final int MAX_SMELLS_LENGTH = 1000;
@@ -96,6 +100,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
     private final long timeoutSeconds;
     private final Duration cacheTtl;
     private final Clock clock;
+    private final MeterRegistry meterRegistry;
     private final ConcurrentHashMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
     private final Object cacheWriteLock = new Object();
 
@@ -108,11 +113,9 @@ public class AiModernizationServiceImpl implements AiModernizationService {
             RefactoringRuleService theRefactoringRuleService,
             AnalysisResultDAO theAnalysisResultDAO,
             ObjectProvider<ChatClient.Builder> theChatClientBuilderProvider,
-            @Value("${refactorlab.ai.max-context-rules:5}") int theMaxRules,
+            RefactorLabProperties theProperties,
             @Value("${spring.ai.google.genai.chat.model:none}") String theModelName,
-            @Value("${refactorlab.ai.max-output-tokens:1500}") int theMaxOutputTokens,
-            @Value("${refactorlab.ai.timeout-seconds:20}") long theTimeoutSeconds,
-            @Value("${refactorlab.ai.cache-ttl-minutes:60}") long theCacheTtlMinutes) {
+            MeterRegistry theMeterRegistry) {
         this(
                 theCodeSnippetService,
                 theDefaultEngine,
@@ -121,12 +124,13 @@ public class AiModernizationServiceImpl implements AiModernizationService {
                 theRefactoringRuleService,
                 theAnalysisResultDAO,
                 theChatClientBuilderProvider,
-                theMaxRules,
+                theProperties.ai().maxContextRules(),
                 theModelName,
-                theMaxOutputTokens,
-                theTimeoutSeconds,
-                theCacheTtlMinutes,
-                Clock.systemUTC()
+                theProperties.ai().maxOutputTokens(),
+                theProperties.ai().timeoutSeconds(),
+                theProperties.ai().cacheTtlMinutes(),
+                Clock.systemUTC(),
+                theMeterRegistry
         );
     }
 
@@ -144,6 +148,39 @@ public class AiModernizationServiceImpl implements AiModernizationService {
             long theTimeoutSeconds,
             long theCacheTtlMinutes,
             Clock theClock) {
+        this(
+                theCodeSnippetService,
+                theDefaultEngine,
+                theSqlEngine,
+                theRefactoringCatalog,
+                theRefactoringRuleService,
+                theAnalysisResultDAO,
+                theChatClientBuilderProvider,
+                theMaxRules,
+                theModelName,
+                theMaxOutputTokens,
+                theTimeoutSeconds,
+                theCacheTtlMinutes,
+                theClock,
+                new SimpleMeterRegistry()
+        );
+    }
+
+    AiModernizationServiceImpl(
+            CodeSnippetService theCodeSnippetService,
+            AnalysisEngine theDefaultEngine,
+            AnalysisEngine theSqlEngine,
+            RefactoringCatalog theRefactoringCatalog,
+            RefactoringRuleService theRefactoringRuleService,
+            AnalysisResultDAO theAnalysisResultDAO,
+            ObjectProvider<ChatClient.Builder> theChatClientBuilderProvider,
+            int theMaxRules,
+            String theModelName,
+            int theMaxOutputTokens,
+            long theTimeoutSeconds,
+            long theCacheTtlMinutes,
+            Clock theClock,
+            MeterRegistry theMeterRegistry) {
         this.codeSnippetService = theCodeSnippetService;
         this.defaultEngine = theDefaultEngine;
         this.sqlEngine = theSqlEngine;
@@ -157,6 +194,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
         this.timeoutSeconds = Math.max(1L, theTimeoutSeconds);
         this.cacheTtl = Duration.ofMinutes(Math.max(0L, theCacheTtlMinutes));
         this.clock = theClock == null ? Clock.systemUTC() : theClock;
+        this.meterRegistry = theMeterRegistry == null ? new SimpleMeterRegistry() : theMeterRegistry;
     }
 
     @Override
@@ -193,6 +231,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
         }
         if (builder == null) {
             logger.info("ChatClient.Builder kullanilabilir degil (snippetId={}); kural tabanli sonuc donuluyor.", snippetId);
+            recordAiCall("fallback");
             return finalizeResponse(
                     snippet,
                     false,
@@ -210,6 +249,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
         String cacheKey = computeCacheKey(snippet.getLanguage(), snippet.getSourceCode());
         CacheEntry cached = getCached(cacheKey);
         if (cached != null) {
+            recordAiCall("ai");
             return finalizeResponse(
                     snippet,
                     true,
@@ -247,6 +287,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
             String cleanedCode = stripMarkdownCodeFences(llmResult.modernizedCode());
             if (isBlank(cleanedCode)) {
                 logger.warn("AI modernizasyon bos kod dondurdu (snippetId={}); kural tabanli sonuca dusuluyor.", snippetId);
+                recordAiCall("fallback");
                 return finalizeResponse(
                         snippet,
                         false,
@@ -267,6 +308,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
             String aiComplexityAfter = validateComplexityAfter(llmResult.complexityAfter(), complexityAfter);
 
             putCached(cacheKey, modelName, cleanedCode, explanation, aiComplexityAfter);
+            recordAiCall("ai");
 
             return finalizeResponse(
                     snippet,
@@ -288,6 +330,7 @@ public class AiModernizationServiceImpl implements AiModernizationService {
             } else {
                 logger.warn("AI modernizasyon cagrisi basarisiz oldu (snippetId={}): {}", snippetId, cause.getClass().getSimpleName());
             }
+            recordAiCall(isTimeout ? "timeout" : "fallback");
             String fallbackExplanation = isTimeout
                     ? "Yapay zeka servisi zaman asimina ugradi; kural tabanli modernizasyon sonucu gosteriliyor."
                     : "Yapay zeka servisi su anda yanit veremedigi icin kural tabanli modernizasyon sonucu gosteriliyor.";
@@ -304,6 +347,10 @@ public class AiModernizationServiceImpl implements AiModernizationService {
                     persist
             );
         }
+    }
+
+    private void recordAiCall(String outcome) {
+        meterRegistry.counter(METRIC_AI_CALLS, "outcome", outcome).increment();
     }
 
     private AiModernizationResponse finalizeResponse(

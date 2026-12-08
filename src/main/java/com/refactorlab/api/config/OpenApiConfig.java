@@ -13,6 +13,8 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -20,12 +22,27 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
+    private static final String DEFAULT_VERSION = "1.0.0";
+
+    private final ObjectProvider<BuildProperties> buildPropertiesProvider;
+
+    public OpenApiConfig(ObjectProvider<BuildProperties> theBuildPropertiesProvider) {
+        buildPropertiesProvider = theBuildPropertiesProvider;
+    }
+
     @Bean
     public OpenAPI refactorLabOpenApi() {
+        BuildProperties theBuildProperties = buildPropertiesProvider.getIfAvailable();
+        String theVersion = (theBuildProperties != null
+                && theBuildProperties.getVersion() != null
+                && !theBuildProperties.getVersion().isBlank())
+                ? theBuildProperties.getVersion()
+                : DEFAULT_VERSION;
+
         return new OpenAPI()
                 .info(new Info()
                         .title("RefactorLab API")
-                        .version("1.0.0")
+                        .version(theVersion)
                         .description("Legacy kod ve SQL sorgularında kod kokusu tespiti, refactoring önerisi ve modernizasyon analizi"))
                 .components(new Components().addSecuritySchemes("basicAuth",
                         new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("basic")))

@@ -15,6 +15,7 @@ import com.refactorlab.api.entity.ReviewStatus;
 import com.refactorlab.api.rest.AnalysisResultNotFoundException;
 import com.refactorlab.api.rest.InvalidRequestException;
 import com.refactorlab.api.rest.SnippetAccessDeniedException;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,14 +52,16 @@ class AnalysisServiceImplTest {
     RefactoringRuleDAO ruleDao;
 
     AnalysisServiceImpl service;
+    SimpleMeterRegistry meterRegistry;
 
     @BeforeEach
     void setUp() {
         RefactoringCatalog catalog = new RefactoringCatalog();
         catalog.loadCatalog();
         lenient().when(ruleDao.findAll()).thenReturn(List.of());
+        meterRegistry = new SimpleMeterRegistry();
         service = new AnalysisServiceImpl(snippetDao, resultDao, ruleDao,
-                List.of(new JavaCodeSmellEngine(), new SqlQuerySmellEngine()), catalog);
+                List.of(new JavaCodeSmellEngine(), new SqlQuerySmellEngine()), catalog, meterRegistry);
         loginAs("developer", "ROLE_VIEWER", "ROLE_DEVELOPER");
     }
 
@@ -377,5 +380,34 @@ class AnalysisServiceImplTest {
         when(resultDao.findByIdWithSnippet(999)).thenReturn(null);
         assertThatThrownBy(() -> service.exportMarkdown(999, "markdown"))
                 .isInstanceOf(AnalysisResultNotFoundException.class);
+    }
+
+    @Test
+    void recordsAnalysisCountMetricTaggedByEngine() {
+        snippet("SQL", "SELECT * FROM customer WHERE id = 1");
+        service.analyzeSnippet(1);
+
+        snippet("JAVA", "int x = 1;");
+        service.analyzeSnippet(1);
+
+        snippet("PYTHON", "x = 1");
+        service.analyzeSnippet(1);
+
+        assertThat(meterRegistry.get(AnalysisServiceImpl.METRIC_ANALYSIS_COUNT)
+                .tag("engine", "SqlQuerySmellEngine").counter().count()).isEqualTo(1.0);
+        assertThat(meterRegistry.get(AnalysisServiceImpl.METRIC_ANALYSIS_COUNT)
+                .tag("engine", "JavaCodeSmellEngine").counter().count()).isEqualTo(1.0);
+        assertThat(meterRegistry.get(AnalysisServiceImpl.METRIC_ANALYSIS_COUNT)
+                .tag("engine", "UnsupportedLanguage").counter().count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void doesNotRecordAnalysisMetricWhenAccessDenied() {
+        loginAs("developer", "ROLE_VIEWER", "ROLE_DEVELOPER");
+        snippetOwnedBy("other-dev", "SQL", "SELECT * FROM customer");
+
+        assertThatThrownBy(() -> service.analyzeSnippet(1))
+                .isInstanceOf(SnippetAccessDeniedException.class);
+        assertThat(meterRegistry.find(AnalysisServiceImpl.METRIC_ANALYSIS_COUNT).counters()).isEmpty();
     }
 }

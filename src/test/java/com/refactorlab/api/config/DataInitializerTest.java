@@ -121,17 +121,21 @@ class DataInitializerTest {
 
     @Test
     void devAndProdPropertiesDefineExpectedSecurityDefaults() throws IOException {
+        Properties baseProps = loadClasspathProperties("application.properties");
         Properties devProps = loadClasspathProperties("application-dev.properties");
         Properties prodProps = loadClasspathProperties("application-prod.properties");
+
+        assertThat(baseProps.getProperty("logging.pattern.console")).contains("%X{requestId");
 
         assertThat(devProps.getProperty("refactorlab.seed.demo-users")).isEqualTo("true");
 
         assertThat(prodProps.getProperty("refactorlab.seed.demo-users")).isEqualTo("false");
         assertThat(prodProps.getProperty("springdoc.api-docs.enabled")).isEqualTo("false");
         assertThat(prodProps.getProperty("springdoc.swagger-ui.enabled")).isEqualTo("false");
-        assertThat(prodProps.getProperty("management.endpoints.web.exposure.include")).isEqualTo("health,info");
+        assertThat(prodProps.getProperty("management.endpoints.web.exposure.include")).isEqualTo("health,info,metrics");
         assertThat(prodProps.getProperty("management.endpoint.health.show-details")).isEqualTo("never");
         assertThat(prodProps.getProperty("management.endpoint.health.probes.enabled")).isEqualTo("true");
+        assertThat(prodProps.getProperty("logging.structured.format.console")).isEqualTo("ecs");
     }
 
     private static Properties loadClasspathProperties(String resourceName) throws IOException {

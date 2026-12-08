@@ -17,6 +17,9 @@ import com.refactorlab.api.entity.ReviewStatus;
 import com.refactorlab.api.rest.AnalysisResultNotFoundException;
 import com.refactorlab.api.rest.CodeSnippetNotFoundException;
 import com.refactorlab.api.rest.InvalidRequestException;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -33,22 +36,37 @@ import java.util.Map;
 @Service
 public class AnalysisServiceImpl implements AnalysisService {
 
+    static final String METRIC_ANALYSIS_COUNT = "refactorlab.analysis.count";
+
     private final CodeSnippetDAO codeSnippetDAO;
     private final AnalysisResultDAO analysisResultDAO;
     private final RefactoringRuleDAO refactoringRuleDAO;
     private final List<AnalysisEngine> analysisEngines;
     private final RefactoringCatalog refactoringCatalog;
+    private final MeterRegistry meterRegistry;
 
+    AnalysisServiceImpl(CodeSnippetDAO theCodeSnippetDAO,
+                        AnalysisResultDAO theAnalysisResultDAO,
+                        RefactoringRuleDAO theRefactoringRuleDAO,
+                        List<AnalysisEngine> theAnalysisEngines,
+                        RefactoringCatalog theRefactoringCatalog) {
+        this(theCodeSnippetDAO, theAnalysisResultDAO, theRefactoringRuleDAO,
+                theAnalysisEngines, theRefactoringCatalog, new SimpleMeterRegistry());
+    }
+
+    @Autowired
     public AnalysisServiceImpl(CodeSnippetDAO theCodeSnippetDAO,
                                AnalysisResultDAO theAnalysisResultDAO,
                                RefactoringRuleDAO theRefactoringRuleDAO,
                                List<AnalysisEngine> theAnalysisEngines,
-                               @Lazy RefactoringCatalog theRefactoringCatalog) {                  // @Lazy -> ilk kullanımda oluşur
+                               @Lazy RefactoringCatalog theRefactoringCatalog,                  // @Lazy -> ilk kullanımda oluşur
+                               MeterRegistry theMeterRegistry) {
         codeSnippetDAO = theCodeSnippetDAO;
         analysisResultDAO = theAnalysisResultDAO;
         refactoringRuleDAO = theRefactoringRuleDAO;
         analysisEngines = theAnalysisEngines == null ? List.of() : List.copyOf(theAnalysisEngines);
         refactoringCatalog = theRefactoringCatalog;
+        meterRegistry = theMeterRegistry == null ? new SimpleMeterRegistry() : theMeterRegistry;
     }
 
     // Analiz yapılır ve sonucu (revizyon) kaydedilir: tek transaction
@@ -70,6 +88,7 @@ public class AnalysisServiceImpl implements AnalysisService {
         if (theEngine == null) {
             AnalysisResult theUnsupported = buildUnsupportedLanguageResult(theSnippet);
             analysisResultDAO.save(theUnsupported);
+            recordAnalysisMetric(theUnsupported.getEngineName());
             return theUnsupported;
         }
         AnalysisResult theResult = theEngine.analyze(theSnippet.getSourceCode());
@@ -110,6 +129,8 @@ public class AnalysisServiceImpl implements AnalysisService {
         theResult.setCreatedAt(LocalDateTime.now());
         theResult.setReviewStatus(ReviewStatus.PENDING);
         analysisResultDAO.save(theResult);
+        String theEngineName = theResult.getEngineName();
+        recordAnalysisMetric(theEngineName != null && !theEngineName.isBlank() ? theEngineName : theEngine.getEngineName());
         return theResult;
     }
 
@@ -269,6 +290,11 @@ public class AnalysisServiceImpl implements AnalysisService {
         theResult.setCreatedAt(LocalDateTime.now());
         theResult.setReviewStatus(ReviewStatus.PENDING);
         return theResult;
+    }
+
+    private void recordAnalysisMetric(String theEngineName) {
+        String theTag = (theEngineName == null || theEngineName.isBlank()) ? "unknown" : theEngineName;
+        meterRegistry.counter(METRIC_ANALYSIS_COUNT, "engine", theTag).increment();
     }
 
     private CodeSnippet findSnippet(int theSnippetId) {

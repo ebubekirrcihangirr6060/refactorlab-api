@@ -3,6 +3,7 @@ package com.refactorlab.api.ai;
 import com.refactorlab.api.common.JavaCodeSmellEngine;
 import com.refactorlab.api.common.RefactoringCatalog;
 import com.refactorlab.api.common.SqlQuerySmellEngine;
+import com.refactorlab.api.config.RefactorLabProperties;
 import com.refactorlab.api.dao.AnalysisResultDAO;
 import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.entity.CodeSnippet;
@@ -12,6 +13,7 @@ import com.refactorlab.api.rest.CodeSnippetNotFoundException;
 import com.refactorlab.api.rest.SnippetAccessDeniedException;
 import com.refactorlab.api.service.CodeSnippetService;
 import com.refactorlab.api.service.RefactoringRuleService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,6 +67,7 @@ class AiModernizationServiceImplTest {
     ObjectProvider<ChatClient.Builder> chatClientBuilderProvider;
 
     RefactoringCatalog catalog;
+    SimpleMeterRegistry meterRegistry;
     AiModernizationServiceImpl service;
 
     @BeforeEach
@@ -72,6 +75,11 @@ class AiModernizationServiceImplTest {
         catalog = new RefactoringCatalog();
         catalog.loadCatalog();
         lenient().when(refactoringRuleService.findAll()).thenReturn(List.of());
+        meterRegistry = new SimpleMeterRegistry();
+        RefactorLabProperties properties = new RefactorLabProperties(
+                new RefactorLabProperties.Analysis(10000),
+                new RefactorLabProperties.Ai(5, 1500, 20L, 60L)
+        );
         service = new AiModernizationServiceImpl(
                 codeSnippetService,
                 new JavaCodeSmellEngine(),
@@ -80,11 +88,9 @@ class AiModernizationServiceImplTest {
                 refactoringRuleService,
                 analysisResultDAO,
                 chatClientBuilderProvider,
-                5,
+                properties,
                 "gemini-2.5-flash",
-                1500,
-                20L,
-                60L
+                meterRegistry
         );
         loginAs("developer", "ROLE_VIEWER", "ROLE_DEVELOPER");
     }
@@ -296,7 +302,9 @@ class AiModernizationServiceImplTest {
                 "gemini-2.5-flash",
                 1500,
                 1L,
-                60L
+                60L,
+                Clock.systemUTC(),
+                meterRegistry
         );
         snippet(5, "SQL", "SELECT * FROM customer WHERE id = 1");
         MockedChatClient mocked = mockChatClient();
@@ -315,6 +323,8 @@ class AiModernizationServiceImplTest {
                     .contains("zaman asimina")
                     .doesNotContain("TimeoutException")
                     .doesNotContain("CompletionException");
+            assertThat(meterRegistry.get(AiModernizationServiceImpl.METRIC_AI_CALLS)
+                    .tag("outcome", "timeout").counter().count()).isEqualTo(1.0);
         } finally {
             releaseLatch.countDown();
         }
@@ -483,7 +493,8 @@ class AiModernizationServiceImplTest {
                 1500,
                 20L,
                 60L,
-                clock
+                clock,
+                meterRegistry
         );
         snippet(19, "SQL", "SELECT * FROM orders WHERE id = 1");
         MockedChatClient mocked = mockChatClient();
@@ -616,5 +627,39 @@ class AiModernizationServiceImplTest {
         assertThat(secondPersisted.analysisId()).isEqualTo(44);
         verify(mocked.callSpec(), times(1)).entity(LlmModernization.class);
         verify(analysisResultDAO, times(1)).save(any(AnalysisResult.class));
+    }
+
+    @Test
+    void recordsAiCallsMetricsForAiCacheHitAndFallbackOutcomes() {
+        snippet(26, "SQL", "SELECT * FROM product WHERE id = 1");
+        snippet(27, "SQL", "SELECT * FROM product WHERE id = 1");
+        snippet(28, "SQL", "SELECT * FROM supplier WHERE id = 1");
+        MockedChatClient mocked = mockChatClient();
+        when(mocked.callSpec().entity(LlmModernization.class))
+                .thenReturn(new LlmModernization("SELECT id FROM product WHERE id = 1;", "Ok", "O(1)"))
+                .thenThrow(new IllegalStateException("fail"));
+
+        service.modernize(26); // ai (LLM)
+        service.modernize(27); // ai (cache hit)
+        service.modernize(28); // fallback (exception)
+
+        when(chatClientBuilderProvider.getIfAvailable()).thenReturn(null);
+        snippet(29, "SQL", "SELECT * FROM order_item WHERE id = 1");
+        service.modernize(29); // fallback (builder unavailable)
+
+        assertThat(meterRegistry.get(AiModernizationServiceImpl.METRIC_AI_CALLS)
+                .tag("outcome", "ai").counter().count()).isEqualTo(2.0);
+        assertThat(meterRegistry.get(AiModernizationServiceImpl.METRIC_AI_CALLS)
+                .tag("outcome", "fallback").counter().count()).isEqualTo(2.0);
+    }
+
+    @Test
+    void doesNotRecordAiCallMetricWhenAccessDenied() {
+        loginAs("developer", "ROLE_VIEWER", "ROLE_DEVELOPER");
+        snippetOwnedBy(30, "other-dev", "SQL", "SELECT * FROM customer");
+
+        assertThatThrownBy(() -> service.modernize(30))
+                .isInstanceOf(SnippetAccessDeniedException.class);
+        assertThat(meterRegistry.find(AiModernizationServiceImpl.METRIC_AI_CALLS).counters()).isEmpty();
     }
 }
