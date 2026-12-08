@@ -32,8 +32,17 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
 
     // Kod içine gömülü istem enjeksiyonu (prompt injection) kalıpları; \b: "contact as" gibi normal kod yakalanmaz
     private static final Pattern PROMPT_INJECTION = Pattern.compile(
-            "\\b(ignore (all )?previous instructions|disregard the above|you are now an? |system prompt|act as an? )\\b",
-            Pattern.CASE_INSENSITIVE);
+            "\\b("
+                    + "ignore\\s+(all\\s+)?previous\\s+instructions"
+                    + "|disregard\\s+the\\s+above"
+                    + "|you\\s+are\\s+now"
+                    + "|system\\s+prompt"
+                    + "|act\\s+as"
+                    + "|[oöOÖ]ncek[iıİI]\\s+(?:t[uüUÜ]m\\s+)?tal[iıİI]matlar[iıİI]\\s+yok\\s+say"
+                    + "|s[iıİI]stem\\s+[iıİI]stem[iıİI]"
+                    + "|tal[iıİI]matlar[iıİI]\\s+unut"
+                    + ")\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Map<String, String> SORT_FIELD_MAP = Map.of(
             "id", "id",
@@ -215,17 +224,21 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
         }
     }
 
-    private void verifyOwnership(CodeSnippet theSnippet) {
+    public static void requireOwnerOrReviewer(CodeSnippet theSnippet, String theDeniedMessage) {
         Authentication theAuth = SecurityContextHolder.getContext().getAuthentication();
-        if (theAuth == null) {
-            throw new SnippetAccessDeniedException("Bu kod parcasini yalnizca sahibi veya REVIEWER degistirebilir.");
+        if (theAuth == null || !theAuth.isAuthenticated()) {
+            throw new SnippetAccessDeniedException(theDeniedMessage);
         }
         boolean isReviewer = theAuth.getAuthorities() != null
                 && theAuth.getAuthorities().stream().anyMatch(a -> "ROLE_REVIEWER".equals(a.getAuthority()));
         if (!isReviewer
                 && (theSnippet.getOwnerUsername() == null || !theSnippet.getOwnerUsername().equals(theAuth.getName()))) {
-            throw new SnippetAccessDeniedException("Bu kod parcasini yalnizca sahibi veya REVIEWER degistirebilir.");
+            throw new SnippetAccessDeniedException(theDeniedMessage);
         }
+    }
+
+    private void verifyOwnership(CodeSnippet theSnippet) {
+        requireOwnerOrReviewer(theSnippet, "Bu kod parcasini yalnizca sahibi veya REVIEWER degistirebilir.");
     }
 
     // PATCH sonrası Bean Validation kurallarını elle uygular

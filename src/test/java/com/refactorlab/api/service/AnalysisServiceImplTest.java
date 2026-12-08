@@ -9,16 +9,24 @@ import com.refactorlab.api.dao.RefactoringRuleDAO;
 import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.entity.CodeSnippet;
 import com.refactorlab.api.entity.RefactoringRule;
+import com.refactorlab.api.rest.SnippetAccessDeniedException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,11 +49,27 @@ class AnalysisServiceImplTest {
         lenient().when(ruleDao.findAll()).thenReturn(List.of());
         service = new AnalysisServiceImpl(snippetDao, resultDao, ruleDao,
                 new JavaCodeSmellEngine(), new SqlQuerySmellEngine(), catalog);
+        loginAs("developer", "ROLE_VIEWER", "ROLE_DEVELOPER");
+    }
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void loginAs(String username, String... roles) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(username, "x", AuthorityUtils.createAuthorityList(roles)));
     }
 
     private void snippet(String language, String code) {
+        snippetOwnedBy("developer", language, code);
+    }
+
+    private void snippetOwnedBy(String owner, String language, String code) {
         CodeSnippet s = new CodeSnippet("t", language, code, "LOW", null);
         s.setId(1);
+        s.setOwnerUsername(owner);
         when(snippetDao.findById(1)).thenReturn(s);
     }
 
@@ -96,5 +120,46 @@ class AnalysisServiceImplTest {
         catalog.loadCatalog();
         catalog.getEntries().keySet().forEach(smell -> assertThat(catalog.getExample(smell)).as(smell).isNotBlank());
         assertThat(catalog.getExample("Nope")).isNull();
+    }
+
+    @Test
+    void developerCannotAnalyzeOthersSnippet() {
+        loginAs("developer", "ROLE_VIEWER", "ROLE_DEVELOPER");
+        snippetOwnedBy("other-dev", "SQL", "SELECT * FROM customer");
+
+        assertThatThrownBy(() -> service.analyzeSnippet(1))
+                .isInstanceOf(SnippetAccessDeniedException.class);
+        verify(resultDao, never()).save(any());
+    }
+
+    @Test
+    void developerCannotAnalyzeSnippetWithNullOwner() {
+        loginAs("developer", "ROLE_VIEWER", "ROLE_DEVELOPER");
+        snippetOwnedBy(null, "SQL", "SELECT * FROM customer");
+
+        assertThatThrownBy(() -> service.analyzeSnippet(1))
+                .isInstanceOf(SnippetAccessDeniedException.class);
+        verify(resultDao, never()).save(any());
+    }
+
+    @Test
+    void unauthenticatedUserCannotAnalyzeSnippet() {
+        SecurityContextHolder.clearContext();
+        snippetOwnedBy("developer", "SQL", "SELECT * FROM customer");
+
+        assertThatThrownBy(() -> service.analyzeSnippet(1))
+                .isInstanceOf(SnippetAccessDeniedException.class);
+        verify(resultDao, never()).save(any());
+    }
+
+    @Test
+    void reviewerCanAnalyzeOthersSnippet() {
+        loginAs("reviewer", "ROLE_VIEWER", "ROLE_DEVELOPER", "ROLE_REVIEWER");
+        snippetOwnedBy("other-dev", "SQL", "SELECT * FROM customer WHERE id = 1");
+
+        AnalysisResult r = service.analyzeSnippet(1);
+
+        assertThat(r.getDetectedSmells()).contains("Select Star");
+        verify(resultDao).save(r);
     }
 }

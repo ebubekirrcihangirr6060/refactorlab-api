@@ -55,6 +55,10 @@ public class AnalysisServiceImpl implements AnalysisService {
     @Transactional
     public AnalysisResult analyzeSnippet(int theSnippetId) {
         CodeSnippet theSnippet = findSnippet(theSnippetId);
+        CodeSnippetServiceImpl.requireOwnerOrReviewer(
+                theSnippet,
+                "Bu kod parcasini yalnizca sahibi veya REVIEWER analiz edebilir."
+        );
 
         // Dile göre motor seçimi
         boolean theIsQuery = "SQL".equals(theSnippet.getLanguage()) || "JPQL".equals(theSnippet.getLanguage());
