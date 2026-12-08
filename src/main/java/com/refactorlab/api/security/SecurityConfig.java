@@ -31,6 +31,8 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            RefactorLabSecurityErrorHandler theErrorHandler) throws Exception {
         http.authorizeHttpRequests(configurer -> configurer
+                // Statik web arayüzü dosyaları herkesçe erişilebilir (API uçları korumalı kalır)
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.js", "/style.css", "/favicon.ico").permitAll()
                 // Herkese açık: sağlık, bilgi, Swagger, hata sayfası
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()

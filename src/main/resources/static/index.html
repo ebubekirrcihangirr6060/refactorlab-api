@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RefactorLab — Kod Analizi ve Modernizasyon</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d4ed8'/%3E%3Cpath d='M11 10L6 16l5 6M21 10l5 6-5 6M18 8l-4 16' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Ana içeriğe atla</a>
+
+<!-- Giriş Ekranı -->
+<main id="login-view" class="login-shell">
+    <section class="card login-card" aria-labelledby="login-heading">
+        <div class="brand-lockup">
+            <span class="brand-mark" aria-hidden="true">{/}</span>
+            <div>
+                <h1 id="login-heading">RefactorLab</h1>
+                <p class="subtitle">Legacy kod kokusu tespiti, Big-O analizi ve AI modernizasyon arayüzü</p>
+            </div>
+        </div>
+
+        <p class="muted-note">
+            HTTP Basic kimlik bilgileri yalnızca bu tarayıcı oturumunda (<code>sessionStorage</code>) tutulur.
+        </p>
+
+        <div id="login-error" class="alert alert-error" role="alert" hidden></div>
+
+        <form id="login-form" class="stack" novalidate>
+            <div class="field">
+                <label for="login-username">Kullanıcı Adı</label>
+                <input id="login-username" name="username" type="text" autocomplete="username" required maxlength="100">
+            </div>
+            <div class="field">
+                <label for="login-password">Parola</label>
+                <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+            </div>
+            <button id="login-submit-btn" type="submit" class="btn btn-primary btn-block">Giriş Yap</button>
+        </form>
+    </section>
+</main>
+
+<!-- Ana Uygulama Kabuğu -->
+<div id="app-view" class="app-shell" hidden>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="topbar-brand">
+                <span class="brand-mark" aria-hidden="true">{/}</span>
+                <div>
+                    <strong class="topbar-title">RefactorLab</strong>
+                    <span class="topbar-subtitle">Kod Kalitesi ve Modernizasyon</span>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                <span id="current-user" class="user-badge" aria-label="Oturum açan kullanıcı"></span>
+                <button id="logout-btn" type="button" class="btn btn-secondary">Çıkış Yap</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div id="global-error" class="alert alert-error alert-dismissible" role="alert" aria-live="assertive" hidden>
+            <span id="global-error-text"></span>
+            <button id="global-error-close" type="button" class="btn-icon" aria-label="Hata mesajını kapat">&times;</button>
+        </div>
+        <div id="global-notice" class="alert alert-success" role="status" aria-live="polite" hidden></div>
+
+        <nav class="tabs" role="tablist" aria-label="Ana sekmeler">
+            <button id="tab-snippets" type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-snippets">Kod Parçalarım</button>
+            <button id="tab-reviews" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-reviews">Onay Kuyruğu</button>
+            <button id="tab-stats" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-stats">İstatistik</button>
+        </nav>
+
+        <main id="main-content" tabindex="-1">
+            <!-- Sekme 1: Kod Parçalarım -->
+            <section id="panel-snippets" class="tab-panel" role="tabpanel" aria-labelledby="tab-snippets">
+                <div class="panel-toolbar card">
+                    <form id="snippet-filter-form" class="filter-bar">
+                        <div class="field-inline">
+                            <label for="filter-language">Dil</label>
+                            <select id="filter-language" name="language">
+                                <option value="">Tümü</option>
+                                <option value="JAVA">JAVA</option>
+                                <option value="SQL">SQL</option>
+                                <option value="JPQL">JPQL</option>
+                                <option value="KOTLIN">KOTLIN</option>
+                                <option value="CSHARP">CSHARP</option>
+                                <option value="PYTHON">PYTHON</option>
+                            </select>
+                        </div>
+                        <div class="field-inline">
+                            <label for="filter-complexity">Karmaşıklık</label>
+                            <select id="filter-complexity" name="complexity">
+                                <option value="">Tümü</option>
+                                <option value="LOW">LOW</option>
+                                <option value="MEDIUM">MEDIUM</option>
+                                <option value="HIGH">HIGH</option>
+                            </select>
+                        </div>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn btn-secondary">Filtrele</button>
+                            <button id="filter-reset-btn" type="button" class="btn btn-ghost">Temizle</button>
+                        </div>
+                    </form>
+                    <button id="toggle-create-btn" type="button" class="btn btn-primary" aria-expanded="false" aria-controls="create-snippet-section">
+                        Yeni Kod Parçası
+                    </button>
+                </div>
+
+                <!-- Yeni Kod Parçası Formu -->
+                <section id="create-snippet-section" class="card create-panel" aria-labelledby="create-snippet-heading" hidden>
+                    <div class="section-header">
+                        <h2 id="create-snippet-heading">Yeni Kod Parçası Ekle</h2>
+                    </div>
+                    <form id="create-snippet-form" class="form-grid" novalidate>
+                        <div class="field field-span-2">
+                            <label for="snippet-title">Başlık *</label>
+                            <input id="snippet-title" name="title" type="text" required maxlength="150" placeholder="Örn. N+1 Sipariş Sorgusu">
+                        </div>
+                        <div class="field">
+                            <label for="snippet-language">Dil *</label>
+                            <select id="snippet-language" name="language" required>
+                                <option value="JAVA">JAVA</option>
+                                <option value="SQL">SQL</option>
+                                <option value="JPQL">JPQL</option>
+                                <option value="KOTLIN">KOTLIN</option>
+                                <option value="CSHARP">CSHARP</option>
+                                <option value="PYTHON">PYTHON</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="snippet-complexity">Karmaşıklık Seviyesi</label>
+                            <select id="snippet-complexity" name="complexityLevel">
+                                <option value="">Belirtilmedi</option>
+                                <option value="LOW">LOW</option>
+                                <option value="MEDIUM">MEDIUM</option>
+                                <option value="HIGH">HIGH</option>
+                            </select>
+                        </div>
+                        <div class="field field-span-2">
+                            <label for="snippet-bottleneck">Darboğaz Türü (opsiyonel)</label>
+                            <input id="snippet-bottleneck" name="bottleneckType" type="text" maxlength="50" placeholder="Örn. Select Star, Long Method">
+                        </div>
+                        <div class="field field-span-2">
+                            <label for="snippet-source">Kaynak Kod *</label>
+                            <textarea id="snippet-source" name="sourceCode" class="code-input" rows="8" required placeholder="Analiz edilecek Java, SQL veya diğer kaynak kodu buraya yapıştırın..."></textarea>
+                        </div>
+                        <div class="form-actions field-span-2">
+                            <button id="create-snippet-submit" type="submit" class="btn btn-primary">Kaydet</button>
+                            <button id="create-snippet-cancel" type="button" class="btn btn-ghost">İptal</button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Sayfalı Liste ve Detay Alanı -->
+                <div class="master-detail">
+                    <section class="card list-pane" aria-labelledby="snippets-list-heading">
+                        <div class="section-header">
+                            <h2 id="snippets-list-heading">Kod Parçaları</h2>
+                            <span id="snippets-total-badge" class="count-pill">0 kayıt</span>
+                        </div>
+                        <div id="snippet-list" class="snippet-list" aria-live="polite"></div>
+                        <div class="pagination-bar" aria-label="Kod parçaları sayfalama">
+                            <button id="snippets-prev" type="button" class="btn btn-secondary btn-sm">Önceki</button>
+                            <span id="snippets-page-info" class="page-info">Sayfa 1 / 1</span>
+                            <button id="snippets-next" type="button" class="btn btn-secondary btn-sm">Sonraki</button>
+                        </div>
+                    </section>
+
+                    <section id="snippet-detail" class="card detail-pane" aria-labelledby="detail-heading" aria-live="polite">
+                        <div class="empty-state">
+                            <h2 id="detail-heading">Kod Parçası Detayı</h2>
+                            <p>Detayları, kural analizini ve AI modernizasyonunu görüntülemek için soldan bir kod parçası seçin.</p>
+                        </div>
+                    </section>
+                </div>
+            </section>
+
+            <!-- Sekme 2: Onay Kuyruğu -->
+            <section id="panel-reviews" class="tab-panel" role="tabpanel" aria-labelledby="tab-reviews" hidden>
+                <div class="panel-toolbar card">
+                    <div>
+                        <h2>Onay Kuyruğu</h2>
+                        <p class="subtitle">Analiz sonuçlarını inceleyin. Onay ve ret işlemleri <strong>REVIEWER</strong> rolü gerektirir.</p>
+                    </div>
+                    <div class="filter-bar">
+                        <div class="field-inline">
+                            <label for="review-status-filter">Durum</label>
+                            <select id="review-status-filter">
+                                <option value="PENDING" selected>PENDING (Bekleyen)</option>
+                                <option value="APPROVED">APPROVED (Onaylanan)</option>
+                                <option value="REJECTED">REJECTED (Reddedilen)</option>
+                                <option value="">Tümü</option>
+                            </select>
+                        </div>
+                        <button id="refresh-reviews-btn" type="button" class="btn btn-secondary">Yenile</button>
+                    </div>
+                </div>
+
+                <div id="review-list" class="review-list" aria-live="polite"></div>
+
+                <div class="card pagination-bar" aria-label="Onay kuyruğu sayfalama">
+                    <button id="reviews-prev" type="button" class="btn btn-secondary btn-sm">Önceki</button>
+                    <span id="reviews-page-info" class="page-info">Sayfa 1 / 1</span>
+                    <button id="reviews-next" type="button" class="btn btn-secondary btn-sm">Sonraki</button>
+                </div>
+            </section>
+
+            <!-- Sekme 3: İstatistik -->
+            <section id="panel-stats" class="tab-panel" role="tabpanel" aria-labelledby="tab-stats" hidden>
+                <div class="panel-toolbar card">
+                    <div>
+                        <h2>Teknik Borç ve Analiz İstatistiği</h2>
+                        <p class="subtitle">Kod parçaları, karmaşıklık dağılımı, inceleme durumları ve en sık görülen kod kokuları</p>
+                    </div>
+                    <button id="refresh-stats-btn" type="button" class="btn btn-secondary">Yenile</button>
+                </div>
+
+                <div id="stats-content" aria-live="polite"></div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>

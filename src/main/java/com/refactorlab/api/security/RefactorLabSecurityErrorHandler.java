@@ -29,7 +29,9 @@ public class RefactorLabSecurityErrorHandler implements AuthenticationEntryPoint
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
-        response.setHeader("WWW-Authenticate", "Basic realm=\"RefactorLab\"");
+        if (!"XMLHttpRequest".equalsIgnoreCase(request.getHeader("X-Requested-With"))) {
+            response.setHeader("WWW-Authenticate", "Basic realm=\"RefactorLab\"");
+        }
         writeError(response, HttpStatus.UNAUTHORIZED, "Authentication required - missing or invalid credentials");
     }
 
