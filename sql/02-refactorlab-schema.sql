@@ -1,5 +1,6 @@
--- OPSİYONEL: Uygulama bu tabloları zaten otomatik oluşturur (ddl-auto=update).
--- Elle kurmak/incelemek isteyenler için şema.
+-- REFERANS AMAÇLI: Veritabanı şeması için tek kaynak (source of truth) Flyway'dir
+-- (src/main/resources/db/migration/V1__init.sql).
+-- Uygulama hem dev hem prod profilinde spring.jpa.hibernate.ddl-auto=validate ile çalışır.
 
 CREATE DATABASE IF NOT EXISTS refactorlab;
 USE refactorlab;
