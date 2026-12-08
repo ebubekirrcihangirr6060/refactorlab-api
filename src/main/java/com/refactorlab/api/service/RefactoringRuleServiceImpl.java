@@ -1,6 +1,7 @@
 package com.refactorlab.api.service;
 
 import com.refactorlab.api.dao.RefactoringRuleDAO;
+import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.entity.RefactoringRule;
 import com.refactorlab.api.rest.InvalidRequestException;
 import com.refactorlab.api.rest.RefactoringRuleNotFoundException;
@@ -29,16 +30,39 @@ public class RefactoringRuleServiceImpl implements RefactoringRuleService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<RefactoringRule> findAll() {
         return refactoringRuleDAO.findAll();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<RefactoringRule> findByCategory(String theCategory) {
         return refactoringRuleDAO.findByCategory(theCategory);
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public PageResponse<RefactoringRule> findPage(int page, int size, String category) {
+        if (page < 0) {
+            throw new InvalidRequestException("Sayfa numarası (page) 0 veya daha büyük olmalıdır.");
+        }
+        if (size < 1 || size > 100) {
+            throw new InvalidRequestException("Sayfa boyutu (size) 1 ile 100 arasında olmalıdır.");
+        }
+        if ((long) page * size > Integer.MAX_VALUE) {
+            throw new InvalidRequestException("Sayfa ofseti izin verilen sınırı aşıyor.");
+        }
+        String normalizedCategory = (category != null && !category.isBlank()) ? category.trim() : null;
+        int offset = page * size;
+        long totalElements = refactoringRuleDAO.count(normalizedCategory);
+        int totalPages = totalElements == 0 ? 0 : (int) ((totalElements + size - 1) / size);
+        List<RefactoringRule> content = refactoringRuleDAO.findPage(normalizedCategory, offset, size);
+        return new PageResponse<>(content, page, size, totalElements, totalPages);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public RefactoringRule findById(int theId) {
         RefactoringRule theRule = refactoringRuleDAO.findById(theId);
         if (theRule == null) {

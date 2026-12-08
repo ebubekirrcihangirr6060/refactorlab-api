@@ -3,10 +3,10 @@ package com.refactorlab.api.rest;
 import com.refactorlab.api.dto.AnalysisResultMapper;
 import com.refactorlab.api.dto.AnalysisResultResponse;
 import com.refactorlab.api.dto.AnalysisReviewRequest;
-import com.refactorlab.api.entity.AnalysisResult;
-import com.refactorlab.api.entity.ReviewStatus;
+import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.service.AnalysisService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
@@ -19,9 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-import java.util.Locale;
-
 @RestController
 @RequestMapping("/api/analyses")
 @Tag(name = "Analysis Reviews", description = "Modernizasyon analiz sonuçlarını listeleme ve inceleme onay/ret işlemleri (PATCH yalnızca REVIEWER)")
@@ -33,24 +30,16 @@ public class AnalysisReviewRestController {
         analysisService = theAnalysisService;
     }
 
-    @Operation(summary = "Analiz sonuçlarını listele (opsiyonel ?status=PENDING|APPROVED|REJECTED filtresi)")
+    @Operation(summary = "Analiz sonuçlarını sayfalı listele (opsiyonel ?status=PENDING|APPROVED|REJECTED filtresi)")
     @GetMapping
-    public List<AnalysisResultResponse> findAll(@RequestParam(required = false) String status) {
-        List<AnalysisResult> theResults;
-        if (status != null && !status.isBlank()) {
-            ReviewStatus theStatus;
-            try {
-                theStatus = ReviewStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException exc) {
-                throw new InvalidRequestException("Geçersiz inceleme durumu: " + status + ". Geçerli değerler: PENDING, APPROVED, REJECTED");
-            }
-            theResults = analysisService.findByStatus(theStatus);
-        } else {
-            theResults = analysisService.findAll();
-        }
-        return theResults.stream()
-                .map(AnalysisResultMapper::toResponse)
-                .toList();
+    public PageResponse<AnalysisResultResponse> findAll(
+            @Parameter(description = "Sayfa numarası (0 tabanlı, >= 0)", example = "0")
+            @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Sayfa boyutu (1-100 arası)", example = "10")
+            @RequestParam(defaultValue = "10") int size,
+            @Parameter(description = "Opsiyonel inceleme durumu filtresi (PENDING, APPROVED, REJECTED)", example = "PENDING")
+            @RequestParam(required = false) String status) {
+        return analysisService.findPage(page, size, status);
     }
 
     @Operation(summary = "Analiz sonucunu onayla veya reddet (APPROVED / REJECTED)")

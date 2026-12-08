@@ -20,4 +20,8 @@ public interface AnalysisResultDAO {
     void update(AnalysisResult theResult);
 
     int deleteBySnippetId(int theSnippetId);
+
+    List<AnalysisResult> findPage(ReviewStatus theStatus, int offset, int limit);
+
+    long count(ReviewStatus theStatus);
 }

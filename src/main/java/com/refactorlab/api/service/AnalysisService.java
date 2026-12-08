@@ -1,6 +1,8 @@
 package com.refactorlab.api.service;
 
+import com.refactorlab.api.dto.AnalysisResultResponse;
 import com.refactorlab.api.dto.AnalysisReviewRequest;
+import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.entity.ReviewStatus;
 
@@ -15,6 +17,8 @@ public interface AnalysisService {
     List<AnalysisResult> findAll();
 
     List<AnalysisResult> findByStatus(ReviewStatus theStatus);
+
+    PageResponse<AnalysisResultResponse> findPage(int page, int size, String status);
 
     AnalysisResult review(int theAnalysisId, AnalysisReviewRequest theRequest, String theReviewerUsername);
 }

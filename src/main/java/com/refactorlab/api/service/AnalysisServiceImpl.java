@@ -5,7 +5,10 @@ import com.refactorlab.api.common.RefactoringCatalog;
 import com.refactorlab.api.dao.AnalysisResultDAO;
 import com.refactorlab.api.dao.CodeSnippetDAO;
 import com.refactorlab.api.dao.RefactoringRuleDAO;
+import com.refactorlab.api.dto.AnalysisResultMapper;
+import com.refactorlab.api.dto.AnalysisResultResponse;
 import com.refactorlab.api.dto.AnalysisReviewRequest;
+import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.entity.CodeSnippet;
 import com.refactorlab.api.entity.RefactoringRule;
@@ -24,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -104,19 +108,52 @@ public class AnalysisServiceImpl implements AnalysisService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<AnalysisResult> findBySnippetId(int theSnippetId) {
         findSnippet(theSnippetId);
         return analysisResultDAO.findBySnippetId(theSnippetId);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<AnalysisResult> findAll() {
         return analysisResultDAO.findAll();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<AnalysisResult> findByStatus(ReviewStatus theStatus) {
         return analysisResultDAO.findByStatus(theStatus);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<AnalysisResultResponse> findPage(int page, int size, String status) {
+        if (page < 0) {
+            throw new InvalidRequestException("Sayfa numarası (page) 0 veya daha büyük olmalıdır.");
+        }
+        if (size < 1 || size > 100) {
+            throw new InvalidRequestException("Sayfa boyutu (size) 1 ile 100 arasında olmalıdır.");
+        }
+        if ((long) page * size > Integer.MAX_VALUE) {
+            throw new InvalidRequestException("Sayfa ofseti izin verilen sınırı aşıyor.");
+        }
+        ReviewStatus reviewStatus = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                reviewStatus = ReviewStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException exc) {
+                throw new InvalidRequestException("Geçersiz inceleme durumu: " + status + ". Geçerli değerler: PENDING, APPROVED, REJECTED");
+            }
+        }
+        int offset = page * size;
+        long totalElements = analysisResultDAO.count(reviewStatus);
+        int totalPages = totalElements == 0 ? 0 : (int) ((totalElements + size - 1) / size);
+        List<AnalysisResultResponse> content = analysisResultDAO.findPage(reviewStatus, offset, size)
+                .stream()
+                .map(AnalysisResultMapper::toResponse)
+                .toList();
+        return new PageResponse<>(content, page, size, totalElements, totalPages);
     }
 
     @Override

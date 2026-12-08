@@ -6,14 +6,20 @@ import com.refactorlab.api.common.SqlQuerySmellEngine;
 import com.refactorlab.api.dao.AnalysisResultDAO;
 import com.refactorlab.api.dao.CodeSnippetDAO;
 import com.refactorlab.api.dao.RefactoringRuleDAO;
+import com.refactorlab.api.dto.AnalysisResultResponse;
+import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.entity.AnalysisResult;
 import com.refactorlab.api.entity.CodeSnippet;
 import com.refactorlab.api.entity.RefactoringRule;
+import com.refactorlab.api.entity.ReviewStatus;
+import com.refactorlab.api.rest.InvalidRequestException;
 import com.refactorlab.api.rest.SnippetAccessDeniedException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -25,6 +31,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -161,5 +170,74 @@ class AnalysisServiceImplTest {
 
         assertThat(r.getDetectedSmells()).contains("Select Star");
         verify(resultDao).save(r);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "-1, 10",
+            "0, 0",
+            "0, 101"
+    })
+    void findPageRejectsInvalidPageAndSize(int page, int size) {
+        assertThatThrownBy(() -> service.findPage(page, size, null))
+                .isInstanceOf(InvalidRequestException.class);
+        verify(resultDao, never()).count(any());
+        verify(resultDao, never()).findPage(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void findPageRejectsHugeOffset() {
+        assertThatThrownBy(() -> service.findPage(Integer.MAX_VALUE, 100, null))
+                .isInstanceOf(InvalidRequestException.class);
+        verify(resultDao, never()).count(any());
+        verify(resultDao, never()).findPage(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void findPageRejectsInvalidStatus() {
+        assertThatThrownBy(() -> service.findPage(0, 10, "UNKNOWN"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("PENDING, APPROVED, REJECTED");
+        verify(resultDao, never()).count(any());
+        verify(resultDao, never()).findPage(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void findPageTrimsAndNormalizesStatusAndMapsResponse() {
+        CodeSnippet s = new CodeSnippet("t", "JAVA", "int x = 1;", "LOW", null);
+        s.setId(42);
+        AnalysisResult result = new AnalysisResult();
+        result.setId(7);
+        result.setSnippet(s);
+        result.setEngineName("JavaCodeSmellEngine");
+        result.setReviewStatus(ReviewStatus.PENDING);
+
+        when(resultDao.count(ReviewStatus.PENDING)).thenReturn(15L);
+        when(resultDao.findPage(ReviewStatus.PENDING, 10, 10)).thenReturn(List.of(result));
+
+        PageResponse<AnalysisResultResponse> page = service.findPage(1, 10, " pending ");
+
+        assertThat(page.page()).isEqualTo(1);
+        assertThat(page.size()).isEqualTo(10);
+        assertThat(page.totalElements()).isEqualTo(15L);
+        assertThat(page.totalPages()).isEqualTo(2);
+        assertThat(page.content()).hasSize(1);
+        assertThat(page.content().get(0).id()).isEqualTo(7);
+        assertThat(page.content().get(0).snippetId()).isEqualTo(42);
+        verify(resultDao).count(eq(ReviewStatus.PENDING));
+        verify(resultDao).findPage(eq(ReviewStatus.PENDING), eq(10), eq(10));
+    }
+
+    @Test
+    void findPageWithBlankStatusPassesNullAndReturnsZeroPagesWhenEmpty() {
+        when(resultDao.count(null)).thenReturn(0L);
+        when(resultDao.findPage(null, 0, 10)).thenReturn(List.of());
+
+        PageResponse<AnalysisResultResponse> page = service.findPage(0, 10, "  ");
+
+        assertThat(page.totalPages()).isZero();
+        assertThat(page.content()).isEmpty();
+        verify(resultDao).count(isNull());
+        verify(resultDao).findPage(isNull(), eq(0), eq(10));
     }
 }

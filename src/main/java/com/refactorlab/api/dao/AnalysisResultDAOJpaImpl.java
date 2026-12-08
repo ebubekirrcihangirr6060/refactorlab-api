@@ -62,4 +62,31 @@ public class AnalysisResultDAOJpaImpl implements AnalysisResultDAO {
                 .setParameter("theData", theSnippetId)
                 .executeUpdate();
     }
+
+    @Override
+    public List<AnalysisResult> findPage(ReviewStatus theStatus, int offset, int limit) {
+        String jpql = theStatus != null
+                ? "SELECT a FROM AnalysisResult a WHERE a.reviewStatus = :theStatus ORDER BY a.id DESC"
+                : "SELECT a FROM AnalysisResult a ORDER BY a.id DESC";
+        TypedQuery<AnalysisResult> theQuery = entityManager.createQuery(jpql, AnalysisResult.class);
+        if (theStatus != null) {
+            theQuery.setParameter("theStatus", theStatus);
+        }
+        theQuery.setFirstResult(offset);
+        theQuery.setMaxResults(limit);
+        return theQuery.getResultList();
+    }
+
+    @Override
+    public long count(ReviewStatus theStatus) {
+        String jpql = theStatus != null
+                ? "SELECT COUNT(a) FROM AnalysisResult a WHERE a.reviewStatus = :theStatus"
+                : "SELECT COUNT(a) FROM AnalysisResult a";
+        TypedQuery<Long> theQuery = entityManager.createQuery(jpql, Long.class);
+        if (theStatus != null) {
+            theQuery.setParameter("theStatus", theStatus);
+        }
+        Long result = theQuery.getSingleResult();
+        return result != null ? result : 0L;
+    }
 }

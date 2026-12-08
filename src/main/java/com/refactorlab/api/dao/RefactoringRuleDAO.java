@@ -21,4 +21,8 @@ public interface RefactoringRuleDAO {
     void deleteById(int theId);
 
     long count();
+
+    List<RefactoringRule> findPage(String theCategory, int offset, int limit);
+
+    long count(String theCategory);
 }

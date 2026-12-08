@@ -1,8 +1,10 @@
 package com.refactorlab.api.rest;
 
+import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.entity.RefactoringRule;
 import com.refactorlab.api.service.RefactoringRuleService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -21,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -35,13 +36,16 @@ public class RefactoringRuleRestController {
         refactoringRuleService = theRefactoringRuleService;
     }
 
-    @Operation(summary = "Tüm kuralları listele (opsiyonel ?category=Bloaters filtresi)")
+    @Operation(summary = "Tüm kuralları sayfalı listele (opsiyonel ?category=Bloaters filtresi)")
     @GetMapping
-    public List<RefactoringRule> findAll(@RequestParam(required = false) String category) {
-        if (category != null && !category.isBlank()) {
-            return refactoringRuleService.findByCategory(category);
-        }
-        return refactoringRuleService.findAll();
+    public PageResponse<RefactoringRule> findAll(
+            @Parameter(description = "Sayfa numarası (0 tabanlı, >= 0)", example = "0")
+            @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Sayfa boyutu (1-100 arası)", example = "10")
+            @RequestParam(defaultValue = "10") int size,
+            @Parameter(description = "Opsiyonel kategori filtresi (örn. Bloaters)", example = "Bloaters")
+            @RequestParam(required = false) String category) {
+        return refactoringRuleService.findPage(page, size, category);
     }
 
     @Operation(summary = "Kimliğe göre tek kural getir")

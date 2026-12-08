@@ -1,5 +1,6 @@
 package com.refactorlab.api.service;
 
+import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.entity.RefactoringRule;
 
 import java.util.List;
@@ -20,4 +21,6 @@ public interface RefactoringRuleService {
     RefactoringRule patch(int theId, Map<String, Object> thePatchPayload);
 
     void deleteById(int theId);
+
+    PageResponse<RefactoringRule> findPage(int page, int size, String category);
 }

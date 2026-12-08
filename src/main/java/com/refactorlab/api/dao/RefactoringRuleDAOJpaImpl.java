@@ -68,4 +68,33 @@ public class RefactoringRuleDAOJpaImpl implements RefactoringRuleDAO {
     public long count() {
         return entityManager.createQuery("SELECT COUNT(r) FROM RefactoringRule r", Long.class).getSingleResult();
     }
+
+    @Override
+    public List<RefactoringRule> findPage(String theCategory, int offset, int limit) {
+        boolean hasCategory = theCategory != null && !theCategory.isBlank();
+        String jpql = hasCategory
+                ? "SELECT r FROM RefactoringRule r WHERE r.category = :theCategory ORDER BY r.id ASC"
+                : "SELECT r FROM RefactoringRule r ORDER BY r.id ASC";
+        TypedQuery<RefactoringRule> theQuery = entityManager.createQuery(jpql, RefactoringRule.class);
+        if (hasCategory) {
+            theQuery.setParameter("theCategory", theCategory);
+        }
+        theQuery.setFirstResult(offset);
+        theQuery.setMaxResults(limit);
+        return theQuery.getResultList();
+    }
+
+    @Override
+    public long count(String theCategory) {
+        boolean hasCategory = theCategory != null && !theCategory.isBlank();
+        String jpql = hasCategory
+                ? "SELECT COUNT(r) FROM RefactoringRule r WHERE r.category = :theCategory"
+                : "SELECT COUNT(r) FROM RefactoringRule r";
+        TypedQuery<Long> theQuery = entityManager.createQuery(jpql, Long.class);
+        if (hasCategory) {
+            theQuery.setParameter("theCategory", theCategory);
+        }
+        Long result = theQuery.getSingleResult();
+        return result != null ? result : 0L;
+    }
 }
