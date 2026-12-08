@@ -16,7 +16,6 @@ import com.refactorlab.api.entity.ReviewStatus;
 import com.refactorlab.api.rest.AnalysisResultNotFoundException;
 import com.refactorlab.api.rest.CodeSnippetNotFoundException;
 import com.refactorlab.api.rest.InvalidRequestException;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -36,21 +35,18 @@ public class AnalysisServiceImpl implements AnalysisService {
     private final CodeSnippetDAO codeSnippetDAO;
     private final AnalysisResultDAO analysisResultDAO;
     private final RefactoringRuleDAO refactoringRuleDAO;
-    private final AnalysisEngine defaultEngine;
-    private final AnalysisEngine sqlEngine;
+    private final List<AnalysisEngine> analysisEngines;
     private final RefactoringCatalog refactoringCatalog;
 
     public AnalysisServiceImpl(CodeSnippetDAO theCodeSnippetDAO,
                                AnalysisResultDAO theAnalysisResultDAO,
                                RefactoringRuleDAO theRefactoringRuleDAO,
-                               AnalysisEngine theDefaultEngine,                                  // @Primary -> JavaCodeSmellEngine
-                               @Qualifier("sqlQueryEngine") AnalysisEngine theSqlEngine,          // @Qualifier -> SqlQuerySmellEngine
+                               List<AnalysisEngine> theAnalysisEngines,
                                @Lazy RefactoringCatalog theRefactoringCatalog) {                  // @Lazy -> ilk kullanımda oluşur
         codeSnippetDAO = theCodeSnippetDAO;
         analysisResultDAO = theAnalysisResultDAO;
         refactoringRuleDAO = theRefactoringRuleDAO;
-        defaultEngine = theDefaultEngine;
-        sqlEngine = theSqlEngine;
+        analysisEngines = theAnalysisEngines == null ? List.of() : List.copyOf(theAnalysisEngines);
         refactoringCatalog = theRefactoringCatalog;
     }
 
@@ -65,8 +61,16 @@ public class AnalysisServiceImpl implements AnalysisService {
         );
 
         // Dile göre motor seçimi
-        boolean theIsQuery = "SQL".equals(theSnippet.getLanguage()) || "JPQL".equals(theSnippet.getLanguage());
-        AnalysisEngine theEngine = theIsQuery ? sqlEngine : defaultEngine;
+        String theLanguage = theSnippet.getLanguage();
+        AnalysisEngine theEngine = analysisEngines.stream()
+                .filter(engine -> engine.supports(theLanguage))
+                .findFirst()
+                .orElse(null);
+        if (theEngine == null) {
+            AnalysisResult theUnsupported = buildUnsupportedLanguageResult(theSnippet);
+            analysisResultDAO.save(theUnsupported);
+            return theUnsupported;
+        }
         AnalysisResult theResult = theEngine.analyze(theSnippet.getSourceCode());
 
         // Kurallar tek sorguyla okunur (koku başına ayrı sorgu = N+1 olurdu)
@@ -178,6 +182,24 @@ public class AnalysisServiceImpl implements AnalysisService {
         theResult.setReviewedAt(LocalDateTime.now());
         theResult.setReviewComment(theRequest.comment());
         analysisResultDAO.update(theResult);
+        return theResult;
+    }
+
+    private AnalysisResult buildUnsupportedLanguageResult(CodeSnippet theSnippet) {
+        String theDisplayLanguage = (theSnippet.getLanguage() == null || theSnippet.getLanguage().isBlank())
+                ? "Bilinmeyen"
+                : theSnippet.getLanguage().trim();
+        AnalysisResult theResult = new AnalysisResult();
+        theResult.setSnippet(theSnippet);
+        theResult.setEngineName("UnsupportedLanguage");
+        theResult.setDetectedSmells("No obvious smell");
+        theResult.setSuggestedTechniques("No refactoring needed");
+        theResult.setModernizationHint("'" + theDisplayLanguage + "' dili kural tabanlı analiz motorları tarafından desteklenmiyor.");
+        theResult.setModernizedExample("No refactoring needed.");
+        theResult.setComplexityBefore("N/A");
+        theResult.setComplexityAfter("N/A");
+        theResult.setCreatedAt(LocalDateTime.now());
+        theResult.setReviewStatus(ReviewStatus.PENDING);
         return theResult;
     }
 

@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,7 +44,7 @@ class AnalysisReviewTest {
         RefactoringCatalog catalog = new RefactoringCatalog();
         catalog.loadCatalog();
         service = new AnalysisServiceImpl(snippetDao, resultDao, ruleDao,
-                new JavaCodeSmellEngine(), new SqlQuerySmellEngine(), catalog);
+                List.of(new JavaCodeSmellEngine(), new SqlQuerySmellEngine()), catalog);
     }
 
     @Test

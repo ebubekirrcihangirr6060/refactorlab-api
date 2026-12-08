@@ -57,7 +57,7 @@ class AnalysisServiceImplTest {
         catalog.loadCatalog();
         lenient().when(ruleDao.findAll()).thenReturn(List.of());
         service = new AnalysisServiceImpl(snippetDao, resultDao, ruleDao,
-                new JavaCodeSmellEngine(), new SqlQuerySmellEngine(), catalog);
+                List.of(new JavaCodeSmellEngine(), new SqlQuerySmellEngine()), catalog);
         loginAs("developer", "ROLE_VIEWER", "ROLE_DEVELOPER");
     }
 
@@ -121,6 +121,46 @@ class AnalysisServiceImplTest {
         AnalysisResult r = service.analyzeSnippet(1);
 
         assertThat(r.getModernizedExample()).isEqualTo("No refactoring needed.");
+    }
+
+    @Test
+    void kotlinAndCsharpRouteToJavaEngine() {
+        snippet("KOTLIN", "fun f(a: Int, b: Int, c: Int, d: Int, e: Int) { }");
+        AnalysisResult kotlinResult = service.analyzeSnippet(1);
+        assertThat(kotlinResult.getEngineName()).isEqualTo("JavaCodeSmellEngine");
+        assertThat(kotlinResult.getDetectedSmells()).contains("Long Parameter List");
+
+        snippet("CSHARP", "public void Run() { try { work(); } catch (Exception ex) { } }");
+        AnalysisResult csharpResult = service.analyzeSnippet(1);
+        assertThat(csharpResult.getEngineName()).isEqualTo("JavaCodeSmellEngine");
+        assertThat(csharpResult.getDetectedSmells()).contains("Swallowed Exception");
+    }
+
+    @Test
+    void jpqlRoutesToSqlEngine() {
+        snippet("JPQL", "SELECT * FROM Order o");
+
+        AnalysisResult result = service.analyzeSnippet(1);
+
+        assertThat(result.getEngineName()).isEqualTo("SqlQuerySmellEngine");
+        assertThat(result.getDetectedSmells()).contains("Select Star", "Missing Filter");
+    }
+
+    @Test
+    void pythonReturnsSmellFreeUnsupportedResult() {
+        snippet("PYTHON", "def process(a, b, c, d, e):\n    return 100");
+
+        AnalysisResult result = service.analyzeSnippet(1);
+
+        assertThat(result.getEngineName()).isEqualTo("UnsupportedLanguage");
+        assertThat(result.getDetectedSmells()).isEqualTo("No obvious smell");
+        assertThat(result.getSuggestedTechniques()).isEqualTo("No refactoring needed");
+        assertThat(result.getModernizationHint()).contains("PYTHON").contains("desteklenmiyor");
+        assertThat(result.getModernizedExample()).isEqualTo("No refactoring needed.");
+        assertThat(result.getComplexityBefore()).isEqualTo("N/A");
+        assertThat(result.getComplexityAfter()).isEqualTo("N/A");
+        assertThat(result.getReviewStatus()).isEqualTo(ReviewStatus.PENDING);
+        verify(resultDao).save(result);
     }
 
     @Test

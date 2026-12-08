@@ -9,6 +9,9 @@ public interface AnalysisEngine {
 
     String getEngineName();
 
+    // Motorun verilen programlama/sorgu dilini destekleyip desteklemediğini belirtir
+    boolean supports(String theLanguage);
+
     // Kodu inceler; engineName, detectedSmells, complexityBefore/After alanları dolu bir sonuç döner
     AnalysisResult analyze(String theSourceCode);
 

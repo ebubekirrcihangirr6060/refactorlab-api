@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 // SQL / JPQL sorgularındaki performans kokularını tespit eder.
@@ -15,10 +16,18 @@ import java.util.regex.Pattern;
 @Qualifier("sqlQueryEngine")
 public class SqlQuerySmellEngine implements AnalysisEngine {
 
+    private static final Set<String> SUPPORTED_LANGUAGES = Set.of("SQL", "JPQL");
+
+    private static final Pattern SELECT_STAR = Pattern.compile("\\bSELECT\\s+\\*");
+    private static final Pattern LEADING_WILDCARD_LIKE = Pattern.compile("\\bLIKE\\s+'%");
     // Sadece WHERE koşulunun içine bakar (ORDER BY / GROUP BY / HAVING / LIMIT öncesinde durur)
     private static final Pattern FUNCTION_ON_COLUMN = Pattern.compile(
             "\\bWHERE\\b(?:(?!\\b(?:ORDER BY|GROUP BY|HAVING|LIMIT)\\b).)*?\\b(UPPER|LOWER|YEAR|MONTH|DATE|SUBSTRING|CAST)\\s*\\(");
+    private static final Pattern NESTED_IN_SUBQUERY = Pattern.compile("\\bIN\\s*\\(\\s*SELECT\\b");
     private static final Pattern MUTATION_WITHOUT_WHERE = Pattern.compile("^\\s*(UPDATE|DELETE)\\b(?!.*\\bWHERE\\b).*", Pattern.DOTALL);
+    private static final Pattern SELECT_KEYWORD = Pattern.compile("\\bSELECT\\b");
+    private static final Pattern WHERE_KEYWORD = Pattern.compile("\\bWHERE\\b");
+    private static final Pattern LIMIT_KEYWORD = Pattern.compile("\\bLIMIT\\b");
 
     @Override
     public String getEngineName() {
@@ -26,32 +35,41 @@ public class SqlQuerySmellEngine implements AnalysisEngine {
     }
 
     @Override
+    public boolean supports(String theLanguage) {
+        return theLanguage != null
+                && SUPPORTED_LANGUAGES.contains(theLanguage.trim().toUpperCase(Locale.ROOT));
+    }
+
+    @Override
     public AnalysisResult analyze(String theSourceCode) {
-        String theSql = theSourceCode.toUpperCase(Locale.ROOT).replaceAll("\\s+", " ");
+        String theSql = stripCommentsAndStrings(theSourceCode).toUpperCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        String thePaddedSql = " " + theSql + " ";
         List<String> theSmells = new ArrayList<>();
 
-        if (theSql.contains("SELECT *")) {
+        if (SELECT_STAR.matcher(theSql).find()) {
             theSmells.add("Select Star");
         }
-        if (theSql.contains("LIKE '%")) {
+        if (LEADING_WILDCARD_LIKE.matcher(theSql).find()) {
             theSmells.add("Leading Wildcard Like");
         }
         if (FUNCTION_ON_COLUMN.matcher(theSql).find()) {
             theSmells.add("Function On Indexed Column");
         }
-        if (theSql.matches(".*\\bIN\\s*\\(\\s*SELECT\\b.*")) {
+        if (NESTED_IN_SUBQUERY.matcher(theSql).find()) {
             theSmells.add("Nested In Subquery");
         }
         if (MUTATION_WITHOUT_WHERE.matcher(theSql).matches()) {
             theSmells.add("Unbounded Update Or Delete");
         }
-        if (AnalysisEngine.countOccurrences(theSql, " JOIN ") > 3) {
+        if (AnalysisEngine.countOccurrences(thePaddedSql, " JOIN ") > 3) {
             theSmells.add("Too Many Joins");
         }
-        if (AnalysisEngine.countOccurrences(theSql, " OR ") > 3) {
+        if (AnalysisEngine.countOccurrences(thePaddedSql, " OR ") > 3) {
             theSmells.add("Or Chain");
         }
-        if (theSql.contains("SELECT") && !theSql.contains("WHERE") && !theSql.contains("LIMIT")) {
+        if (SELECT_KEYWORD.matcher(theSql).find()
+                && !WHERE_KEYWORD.matcher(theSql).find()
+                && !LIMIT_KEYWORD.matcher(theSql).find()) {
             theSmells.add("Missing Filter");
         }
 
@@ -65,5 +83,84 @@ public class SqlQuerySmellEngine implements AnalysisEngine {
         theResult.setComplexityBefore(theHasSubquery ? "O(n*m)" : (theFullScan ? "O(n) full scan" : "O(log n)"));
         theResult.setComplexityAfter(theHasSubquery || theFullScan ? "O(log n) index" : theResult.getComplexityBefore());
         return theResult;
+    }
+
+    // -- / /* */ yorumlarını ve tırnaklı string içeriklerini temizler; LIKE '%...' tespiti için başlangıç '%' işaretini korur
+    static String stripCommentsAndStrings(String theSourceCode) {
+        if (theSourceCode == null) {
+            return "";
+        }
+        int theLen = theSourceCode.length();
+        StringBuilder theOut = new StringBuilder(theLen);
+        int i = 0;
+        while (i < theLen) {
+            char c = theSourceCode.charAt(i);
+            if (c == '-' && i + 1 < theLen && theSourceCode.charAt(i + 1) == '-') {
+                theOut.append(' ');
+                i += 2;
+                while (i < theLen && theSourceCode.charAt(i) != '\n' && theSourceCode.charAt(i) != '\r') {
+                    i++;
+                }
+                continue;
+            }
+            if (c == '/' && i + 1 < theLen && theSourceCode.charAt(i + 1) == '*') {
+                theOut.append(' ');
+                i += 2;
+                while (i < theLen) {
+                    if (theSourceCode.charAt(i) == '*' && i + 1 < theLen && theSourceCode.charAt(i + 1) == '/') {
+                        i += 2;
+                        break;
+                    }
+                    i++;
+                }
+                continue;
+            }
+            if (c == '\'') {
+                i++;
+                boolean theStartsWithPercent = i < theLen && theSourceCode.charAt(i) == '%';
+                theOut.append(theStartsWithPercent ? "'%'" : "''");
+                while (i < theLen) {
+                    char theCur = theSourceCode.charAt(i);
+                    if (theCur == '\\') {
+                        i += (i + 1 < theLen) ? 2 : 1;
+                        continue;
+                    }
+                    if (theCur == '\'') {
+                        if (i + 1 < theLen && theSourceCode.charAt(i + 1) == '\'') {
+                            i += 2;
+                            continue;
+                        }
+                        i++;
+                        break;
+                    }
+                    i++;
+                }
+                continue;
+            }
+            if (c == '"') {
+                theOut.append("\"\"");
+                i++;
+                while (i < theLen) {
+                    char theCur = theSourceCode.charAt(i);
+                    if (theCur == '\\') {
+                        i += (i + 1 < theLen) ? 2 : 1;
+                        continue;
+                    }
+                    if (theCur == '"') {
+                        if (i + 1 < theLen && theSourceCode.charAt(i + 1) == '"') {
+                            i += 2;
+                            continue;
+                        }
+                        i++;
+                        break;
+                    }
+                    i++;
+                }
+                continue;
+            }
+            theOut.append(c);
+            i++;
+        }
+        return theOut.toString();
     }
 }

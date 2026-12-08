@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -17,7 +18,15 @@ import java.util.regex.Pattern;
 @Primary
 public class JavaCodeSmellEngine implements AnalysisEngine {
 
-    private static final Pattern PARAMETER_LIST = Pattern.compile("\\w+\\s+\\w+\\s*\\(([^)]*)\\)\\s*\\{");
+    private static final Set<String> SUPPORTED_LANGUAGES = Set.of("JAVA", "KOTLIN", "CSHARP");
+    private static final Set<String> NON_METHOD_KEYWORDS = Set.of(
+            "if", "for", "while", "switch", "catch", "synchronized",
+            "when", "foreach", "using", "lock", "return", "throw", "new", "assert"
+    );
+
+    private static final Pattern METHOD_HEADER_CANDIDATE = Pattern.compile("\\b(\\w+)\\s*\\(");
+    private static final Pattern IF_STATEMENT = Pattern.compile("\\bif\\s*\\(");
+    private static final Pattern SWITCH_KEYWORD = Pattern.compile("\\bswitch\\b");
     private static final Pattern MAGIC_NUMBER = Pattern.compile("[^\\w.](\\d{2,})[^\\w.]");
     private static final Pattern EMPTY_CATCH = Pattern.compile("catch\\s*\\([^)]*\\)\\s*\\{\\s*}");
     private static final Pattern LOOP = Pattern.compile("\\b(for|while)\\s*\\(");
@@ -30,40 +39,43 @@ public class JavaCodeSmellEngine implements AnalysisEngine {
     }
 
     @Override
-    public AnalysisResult analyze(String theSourceCode) {
-        List<String> theSmells = new ArrayList<>();
-        String[] theLines = theSourceCode.split("\\R");
+    public boolean supports(String theLanguage) {
+        return theLanguage != null
+                && SUPPORTED_LANGUAGES.contains(theLanguage.trim().toUpperCase(Locale.ROOT));
+    }
 
-        if (theLines.length > 30) {
+    @Override
+    public AnalysisResult analyze(String theSourceCode) {
+        String theCleanCode = stripCommentsAndStrings(theSourceCode);
+        List<String> theSmells = new ArrayList<>();
+        String[] theLines = theCleanCode.split("\\R");
+
+        if (countNonBlankLines(theLines) > 30) {
             theSmells.add("Long Method");
         }
-        if (maxNestingDepth(theSourceCode) > 3) {
+        if (maxNestingDepth(theCleanCode) > 3) {
             theSmells.add("Deeply Nested Conditionals");
         }
-        if (AnalysisEngine.countOccurrences(theSourceCode, "if (") + AnalysisEngine.countOccurrences(theSourceCode, "if(") > 5
-                || theSourceCode.contains("switch")) {
+        if (countPatternMatches(IF_STATEMENT, theCleanCode) > 5
+                || SWITCH_KEYWORD.matcher(theCleanCode).find()) {
             theSmells.add("Complex Conditional");
         }
-        Matcher theParamMatcher = PARAMETER_LIST.matcher(theSourceCode);
-        while (theParamMatcher.find()) {
-            if (theParamMatcher.group(1).split(",").length > 4) {
-                theSmells.add("Long Parameter List");
-                break;
-            }
+        if (hasLongParameterList(theCleanCode)) {
+            theSmells.add("Long Parameter List");
         }
-        if (MAGIC_NUMBER.matcher(theSourceCode).find()) {
+        if (MAGIC_NUMBER.matcher(theCleanCode).find()) {
             theSmells.add("Magic Number");
         }
-        if (EMPTY_CATCH.matcher(theSourceCode).find()) {
+        if (EMPTY_CATCH.matcher(theCleanCode).find()) {
             theSmells.add("Swallowed Exception");
         }
         if (hasDuplicatedLines(theLines)) {
             theSmells.add("Duplicated Code");
         }
 
-        Set<Integer> theLoopBraces = findLoopBodyBraces(theSourceCode);
-        int theLoopDepth = maxLoopDepth(theSourceCode, theLoopBraces);
-        boolean theDbCallInLoop = hasDbCallInsideLoop(theSourceCode, theLoopBraces);
+        Set<Integer> theLoopBraces = findLoopBodyBraces(theCleanCode);
+        int theLoopDepth = maxLoopDepth(theCleanCode, theLoopBraces);
+        boolean theDbCallInLoop = hasDbCallInsideLoop(theCleanCode, theLoopBraces);
         if (theDbCallInLoop) {
             theSmells.add("N+1 Query");
         }
@@ -74,6 +86,281 @@ public class JavaCodeSmellEngine implements AnalysisEngine {
         theResult.setComplexityBefore(theLoopDepth >= 2 ? "O(n^" + theLoopDepth + ")" : (theLoopDepth == 1 ? "O(n)" : "O(1)"));
         theResult.setComplexityAfter(theDbCallInLoop || theLoopDepth >= 2 ? "O(n)" : theResult.getComplexityBefore());
         return theResult;
+    }
+
+    // Yorum (// ve /* */) ile string/text-block/char değişmezlerini temizler; satır yapısını korur
+    static String stripCommentsAndStrings(String theSourceCode) {
+        if (theSourceCode == null) {
+            return "";
+        }
+        int theLen = theSourceCode.length();
+        StringBuilder theOut = new StringBuilder(theLen);
+        int i = 0;
+        while (i < theLen) {
+            char c = theSourceCode.charAt(i);
+            if (c == '/' && i + 1 < theLen) {
+                char theNext = theSourceCode.charAt(i + 1);
+                if (theNext == '/') {
+                    theOut.append(' ');
+                    i += 2;
+                    while (i < theLen && theSourceCode.charAt(i) != '\n' && theSourceCode.charAt(i) != '\r') {
+                        i++;
+                    }
+                    continue;
+                }
+                if (theNext == '*') {
+                    theOut.append(' ');
+                    i += 2;
+                    while (i < theLen) {
+                        char theCur = theSourceCode.charAt(i);
+                        if (theCur == '*' && i + 1 < theLen && theSourceCode.charAt(i + 1) == '/') {
+                            i += 2;
+                            break;
+                        }
+                        if (theCur == '\n') {
+                            theOut.append('\n');
+                        }
+                        i++;
+                    }
+                    continue;
+                }
+            }
+            if (c == '"') {
+                if (i + 2 < theLen && theSourceCode.charAt(i + 1) == '"' && theSourceCode.charAt(i + 2) == '"') {
+                    theOut.append("\"\"");
+                    i += 3;
+                    while (i < theLen) {
+                        char theCur = theSourceCode.charAt(i);
+                        if (theCur == '\\') {
+                            i += (i + 1 < theLen) ? 2 : 1;
+                            continue;
+                        }
+                        if (theCur == '"' && i + 2 < theLen
+                                && theSourceCode.charAt(i + 1) == '"' && theSourceCode.charAt(i + 2) == '"') {
+                            i += 3;
+                            break;
+                        }
+                        if (theCur == '\n') {
+                            theOut.append('\n');
+                        }
+                        i++;
+                    }
+                    continue;
+                }
+                theOut.append("\"\"");
+                i++;
+                while (i < theLen) {
+                    char theCur = theSourceCode.charAt(i);
+                    if (theCur == '\\') {
+                        i += (i + 1 < theLen) ? 2 : 1;
+                        continue;
+                    }
+                    if (theCur == '"') {
+                        i++;
+                        break;
+                    }
+                    if (theCur == '\n') {
+                        theOut.append('\n');
+                        i++;
+                        break;
+                    }
+                    i++;
+                }
+                continue;
+            }
+            if (c == '\'') {
+                theOut.append("''");
+                i++;
+                while (i < theLen) {
+                    char theCur = theSourceCode.charAt(i);
+                    if (theCur == '\\') {
+                        i += (i + 1 < theLen) ? 2 : 1;
+                        continue;
+                    }
+                    if (theCur == '\'') {
+                        i++;
+                        break;
+                    }
+                    if (theCur == '\n') {
+                        theOut.append('\n');
+                        i++;
+                        break;
+                    }
+                    i++;
+                }
+                continue;
+            }
+            theOut.append(c);
+            i++;
+        }
+        return theOut.toString();
+    }
+
+    // Generic (<...>) ve iç içe parantez içindeki virgülleri ayırıcı saymadan parametre sayar
+    static int countParameters(String theParamList) {
+        if (theParamList == null || theParamList.isBlank()) {
+            return 0;
+        }
+        int theAngleDepth = 0;
+        int theParenDepth = 0;
+        int theBracketDepth = 0;
+        int theBraceDepth = 0;
+        int theCount = 0;
+        boolean theHasToken = false;
+
+        for (int i = 0; i < theParamList.length(); i++) {
+            char c = theParamList.charAt(i);
+            switch (c) {
+                case '<' -> {
+                    theAngleDepth++;
+                    theHasToken = true;
+                }
+                case '>' -> {
+                    if (theAngleDepth > 0) {
+                        theAngleDepth--;
+                    }
+                    theHasToken = true;
+                }
+                case '(' -> {
+                    theParenDepth++;
+                    theHasToken = true;
+                }
+                case ')' -> {
+                    if (theParenDepth > 0) {
+                        theParenDepth--;
+                    }
+                    theHasToken = true;
+                }
+                case '[' -> {
+                    theBracketDepth++;
+                    theHasToken = true;
+                }
+                case ']' -> {
+                    if (theBracketDepth > 0) {
+                        theBracketDepth--;
+                    }
+                    theHasToken = true;
+                }
+                case '{' -> {
+                    theBraceDepth++;
+                    theHasToken = true;
+                }
+                case '}' -> {
+                    if (theBraceDepth > 0) {
+                        theBraceDepth--;
+                    }
+                    theHasToken = true;
+                }
+                case ',' -> {
+                    if (theAngleDepth == 0 && theParenDepth == 0 && theBracketDepth == 0 && theBraceDepth == 0) {
+                        if (theHasToken) {
+                            theCount++;
+                            theHasToken = false;
+                        }
+                    } else {
+                        theHasToken = true;
+                    }
+                }
+                default -> {
+                    if (!Character.isWhitespace(c)) {
+                        theHasToken = true;
+                    }
+                }
+            }
+        }
+        if (theHasToken) {
+            theCount++;
+        }
+        return theCount;
+    }
+
+    private boolean hasLongParameterList(String theCleanCode) {
+        Matcher theCandidate = METHOD_HEADER_CANDIDATE.matcher(theCleanCode);
+        while (theCandidate.find()) {
+            String theName = theCandidate.group(1);
+            if (NON_METHOD_KEYWORDS.contains(theName)) {
+                continue;
+            }
+            if (isPrecededByNew(theCleanCode, theCandidate.start(1))) {
+                continue;
+            }
+            int theOpenParen = theCandidate.end() - 1;
+            int theCloseParen = findMatching(theCleanCode, theOpenParen, '(', ')');
+            if (theCloseParen == -1) {
+                continue;
+            }
+            if (!isFollowedByMethodBody(theCleanCode, theCloseParen + 1)) {
+                continue;
+            }
+            String theParams = theCleanCode.substring(theOpenParen + 1, theCloseParen);
+            if (countParameters(theParams) > 4) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isPrecededByNew(String theText, int theIdentifierStart) {
+        int i = theIdentifierStart - 1;
+        while (i >= 0 && Character.isWhitespace(theText.charAt(i))) {
+            i--;
+        }
+        if (i < 2) {
+            return false;
+        }
+        if (theText.charAt(i) != 'w' || theText.charAt(i - 1) != 'e' || theText.charAt(i - 2) != 'n') {
+            return false;
+        }
+        return i - 3 < 0 || !Character.isJavaIdentifierPart(theText.charAt(i - 3));
+    }
+
+    private boolean isFollowedByMethodBody(String theText, int theStartIndex) {
+        int theLen = theText.length();
+        int theAngleDepth = 0;
+        int theParenDepth = 0;
+        for (int i = theStartIndex; i < theLen; i++) {
+            char c = theText.charAt(i);
+            if (c == '<') {
+                theAngleDepth++;
+            } else if (c == '>') {
+                if (theAngleDepth > 0) {
+                    theAngleDepth--;
+                }
+            } else if (c == '(') {
+                theParenDepth++;
+            } else if (c == ')') {
+                if (theParenDepth == 0) {
+                    return false;
+                }
+                theParenDepth--;
+            } else if (c == '{') {
+                if (theAngleDepth == 0 && theParenDepth == 0) {
+                    return true;
+                }
+            } else if (c == ';' || c == '}' || c == '=') {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private int countNonBlankLines(String[] theLines) {
+        int theCount = 0;
+        for (String theLine : theLines) {
+            if (!theLine.isBlank()) {
+                theCount++;
+            }
+        }
+        return theCount;
+    }
+
+    private int countPatternMatches(Pattern thePattern, String theText) {
+        int theCount = 0;
+        Matcher theMatcher = thePattern.matcher(theText);
+        while (theMatcher.find()) {
+            theCount++;
+        }
+        return theCount;
     }
 
     // Süslü parantez derinliğinin en fazla kaç olduğunu bulur (metot gövdesi 1 sayılır)
