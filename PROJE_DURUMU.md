@@ -10,17 +10,18 @@
 4. Akış daima **Controller → Service → DAO → DB**. Controller DB'ye dokunmaz, `@Transactional` sadece Service'te.
 5. İsimlendirme ders kataloğundaki gibi: `XxxDAO` + `XxxDAOJpaImpl`, `XxxService` + `XxxServiceImpl`, `XxxRestController`, parametrelerde `theXxx`. Paket adlarını (`entity, dao, service, rest, common, config, security`) değiştirme.
 6. Kimlik doğrulama **HTTP Basic** (JWT değil), parolalar **Argon2id**.
-7. Gereklilik listesinde olmayan büyük şey ekleme (JWT, Spring AI vb.) — hoca listeyi kontrol ediyor. (Docker ve `dto` paketi hoca geri bildirimiyle eklendi, bkz. bölüm 6.)
+7. Gereklilik listesinde olmayan büyük şey ekleme (JWT vb.) — hoca listeyi kontrol ediyor. (Docker, `dto` paketi, inceleme onayı ve Spring AI/RAG hoca geri bildirimiyle eklendi, bkz. bölüm 6 ve 7.)
 
 ## 2. Paket yapısı
 ```
 src/main/java/com/refactorlab/api/
   RefactorlabApiApplication.java
-  dto/      CodeSnippetRequest/Response, PageResponse, CodeSnippetMapper, AnalysisResultResponse + AnalysisResultMapper (snippet ve analiz uçları)
-  entity/   CodeSnippet, RefactoringRule, AnalysisResult, User, Role
+  ai/       AiModernizationService, AiModernizationServiceImpl, AiModernizationResponse, LlmModernization
+  dto/      CodeSnippetRequest/Response, PageResponse, CodeSnippetMapper, AnalysisResultResponse/Mapper, AnalysisReviewRequest
+  entity/   CodeSnippet, RefactoringRule, AnalysisResult, ReviewStatus, User, Role
   dao/      *DAO (arayüz) + *DAOJpaImpl (@Repository, EntityManager)
   service/  *Service (arayüz) + *ServiceImpl (@Service, @Transactional)
-  rest/     *RestController, *NotFoundException, InvalidRequestException,
+  rest/     *RestController (Snippet, Rule, AnalysisReview, AiModernization), *NotFoundException, InvalidRequestException,
             RefactorLabErrorResponse, RefactorLabRestExceptionHandler (@RestControllerAdvice)
   common/   AnalysisEngine + JavaCodeSmellEngine(@Primary) + SqlQuerySmellEngine(@Qualifier), RefactoringCatalog
   config/   AppConfig (@Bean, @Lazy), DataInitializer (örnek veri), OpenApiConfig (Swagger)
@@ -92,11 +93,13 @@ Yollar `src/main/java/com/refactorlab/api/` altındadır.
 - **modernizedExample:** analiz sonucuna ve `RefactoringRule`a eklendi (DB kuralı varsa o, yoksa `RefactoringCatalog` örneği). `sql/02-refactorlab-schema.sql` güncellendi.
 - **Profiller / Docker:** `application-dev.properties` (`ddl-auto=update`), `application-prod.properties` (`ddl-auto=validate`, ortam değişkenleri), `Dockerfile` (çok aşamalı, JDK 25), `docker-compose.yml` (MySQL 8.4 + uygulama, `sql/` klasörü ilk kurulumda yüklenir).
 - **Testler:** `src/test` altında Mockito birim testleri (servis, mapper, analiz) ve `@WebMvcTest` güvenlik dilimi (401/403/400). Postman koleksiyonu PageResponse şekline ve yeni 400/403 senaryolarına göre güncellendi.
+- **Gelişmiş snippet filtreleri (Tamamlandı):** `GET /api/snippets` ucuna `complexity` (`LOW`/`MEDIUM`/`HIGH`, geçersiz → 400) ve `bottleneck` (analiz `detectedSmells` alanında metin eşleşmesi, en fazla 50 karakter, aksi → 400) filtreleri eklendi.
+- **İnceleme onayı / Reviewer approval (Tamamlandı):** `AnalysisResult` üzerine `reviewStatus` (`PENDING`/`APPROVED`/`REJECTED`), `reviewedBy`, `reviewedAt`, `reviewComment` alanları eklendi. `GET /api/analyses?status=` (VIEWER; geçersiz → 400) ve `PATCH /api/analyses/{id}/review` (`{"status":"APPROVED|REJECTED","comment":"..."}`, yalnızca REVIEWER; `PENDING` → 400, DEVELOPER → 403, olmayan id → 404) uçları eklendi.
+- **Spring AI + RAG (Tamamlandı):** `POST /api/snippets/{id}/ai-modernization` (DEVELOPER) ucu eklendi (detaylar bölüm 7). Postman koleksiyonuna "Inceleme ve AI" klasörü eklendi.
 
-## 7. Dönem sonu planı: Spring AI / RAG (sadece plan, kod yok)
-1. **ChatClient:** `spring-ai-starter-model-*` ile `ChatClient` bean'i; `AnalysisEngine` arayüzünün üçüncü bir implementasyonu (`LlmRefactoringEngine`) olarak eklenir, mevcut motorlar yedek kalır.
-2. **Vektör deposu:** Başlangıçta `SimpleVectorStore` (bellekte), sonra PGVector. `RefactoringCatalog` + DB'deki `refactoring_rule` kayıtları (smell, teknik, açıklama, modernizedExample) belge olarak gömülür (embedding).
-3. **RAG akışı:** Snippet gelir -> benzer kural/örnekler vektör aramasıyla bulunur (`QuestionAnswerAdvisor`) -> bağlam + kod prompt'a eklenir -> model refactoring önerir.
-4. **Prompt-injection koruması:** `CodeSnippetServiceImpl.validateSourceCode` içindeki mevcut desen kontrolü LLM'e gitmeden önce yeniden kullanılır; kod prompt'ta "veri" bloğu olarak sınırlandırılır, sistem talimatı ayrı tutulur.
-5. **Yapılandırılmış çıktı:** `entity(AnalysisResult-benzeri DTO)` ile model çıktısı mevcut `AnalysisResult` alanlarına (detectedSmells, suggestedTechniques, modernizationHint, modernizedExample) eşlenir; şema doğrulanamazsa kural tabanlı motora düşülür.
-6. **Test/değerlendirme:** Model çağrıları mock'lanır; sabit örnek kümesiyle kural tabanlı sonuç ile LLM sonucu karşılaştırılır. API anahtarı yalnızca ortam değişkeninden okunur.
+## 7. Spring AI / RAG (uygulandı)
+1. **ChatClient ve yapılandırılmış çıktı:** Spring AI **2.1.0** + Google GenAI (Gemini) kullanılır (`AiModernizationRestController` → `AiModernizationServiceImpl`). `ChatClient` çağrısı `.entity(LlmModernization.class)` ile yapılandırılmış çıktı üretir (`POST /api/snippets/{id}/ai-modernization`, DEVELOPER).
+2. **RAG bağlamı (anahtar kelime tabanlı):** Tespit edilen kod kokuları için MySQL `refactoring_rule` tablosundaki kurallar ve `RefactoringCatalog` örnekleri çekilip prompt'a enjekte edilir (`refactorlab.ai.max-context-rules=5`).
+3. **Prompt-injection koruması:** `CodeSnippetServiceImpl` içindeki mevcut `sourceCode` desen kontrolüne ek olarak, sistem prompt'u `<code>...</code>` arasındaki kodu yalnızca veri olarak ele alır ve kod içi talimatları yok sayar.
+4. **Etkinleştirme ve yedek (fallback):** `AI_CHAT_MODEL=google-genai` ve `GEMINI_API_KEY=...` ortam değişkenleriyle etkinleştirilir (varsayılan model `gemini-2.5-flash`). Değişkenler ayarlı değilse (`AI_CHAT_MODEL=none`) veya çağrı başarısız olursa uç `aiUsed=false` ile kural tabanlı modernize örneklerini döner.
+5. **Gelecek çalışma (Vektör deposu):** Mevcut uygulamada vektör veritabanı kullanılmaz (anahtar kelime eşleşmesi ile retrieval yapılır); `SimpleVectorStore` veya `PGVector` tabanlı vektör aramasına geçiş gelecek çalışma olarak bırakılmıştır.
