@@ -94,7 +94,15 @@ public class RefactoringRuleServiceImpl implements RefactoringRuleService {
         if (thePatchPayload.containsKey("id")) {
             throw new InvalidRequestException("Refactoring rule id not allowed in request body - " + theId);
         }
-        RefactoringRule thePatchedRule = jsonMapper.updateValue(findById(theId), thePatchPayload);
+        RefactoringRule theExistingRule = findById(theId);
+        RefactoringRule theCandidate = new RefactoringRule(
+                theExistingRule.getSmellName(),
+                theExistingRule.getCategory(),
+                theExistingRule.getTechnique(),
+                theExistingRule.getDescription(),
+                theExistingRule.getModernizedExample());
+        theCandidate.setId(theExistingRule.getId());
+        RefactoringRule thePatchedRule = jsonMapper.updateValue(theCandidate, thePatchPayload);
         Set<ConstraintViolation<RefactoringRule>> theViolations = validator.validate(thePatchedRule);
         if (!theViolations.isEmpty()) {
             throw new InvalidRequestException("Validation failed - " + theViolations.stream()

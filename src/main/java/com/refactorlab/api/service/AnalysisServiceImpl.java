@@ -19,6 +19,7 @@ import com.refactorlab.api.rest.CodeSnippetNotFoundException;
 import com.refactorlab.api.rest.InvalidRequestException;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.core.Authentication;
@@ -270,6 +271,7 @@ public class AnalysisServiceImpl implements AnalysisService {
         theResult.setReviewedAt(LocalDateTime.now());
         theResult.setReviewComment(theRequest.comment());
         analysisResultDAO.update(theResult);
+        Hibernate.initialize(theResult.getSnippet());
         return theResult;
     }
 

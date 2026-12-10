@@ -81,16 +81,22 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CodeSnippet> findAll() {
         return codeSnippetDAO.findAll();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CodeSnippet> findByLanguage(String theLanguage) {
-        return codeSnippetDAO.findByLanguage(theLanguage.toUpperCase(Locale.ROOT));
+        if (theLanguage == null || theLanguage.isBlank()) {
+            throw new InvalidRequestException("Dil parametresi (language) zorunludur.");
+        }
+        return codeSnippetDAO.findByLanguage(theLanguage.trim().toUpperCase(Locale.ROOT));
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<CodeSnippetResponse> findPage(int page, int size, String sort, String direction,
                                                       String language, String complexity, String bottleneck) {
         if (page < 0) {
@@ -152,6 +158,7 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public CodeSnippet findById(int theId) {
         CodeSnippet theSnippet = codeSnippetDAO.findById(theId);
         if (theSnippet == null) {

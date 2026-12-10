@@ -145,23 +145,8 @@
     }
 
     function restoreSession() {
-        var raw = sessionStorage.getItem(AUTH_STORAGE_KEY);
-        if (!raw) {
-            showLoginView();
-            return;
-        }
-        try {
-            var parsed = JSON.parse(raw);
-            if (parsed && typeof parsed.username === "string" && typeof parsed.password === "string" && parsed.username) {
-                state.auth = parsed;
-                showAppView();
-                loadSnippets();
-                return;
-            }
-        } catch (ignored) {
-            // bozuk sessionStorage verisi temizlenir
-        }
-        clearStoredAuth();
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        state.auth = null;
         showLoginView();
     }
 
@@ -197,14 +182,13 @@
             return;
         }
 
-        var candidateAuth = { username: username, password: password };
+        var candidateAuth = { username: username, authHeader: encodeBasicAuth(username, password) };
         el.loginSubmitBtn.disabled = true;
         el.loginSubmitBtn.textContent = "Doğrulanıyor...";
 
         apiFetch("/api/snippets?page=0&size=1", { authOverride: candidateAuth })
             .then(function () {
                 state.auth = candidateAuth;
-                sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(candidateAuth));
                 el.loginPassword.value = "";
                 showAppView();
                 switchTab("snippets");
@@ -232,8 +216,8 @@
         showLoginView();
     }
 
-    function encodeBasicAuth(auth) {
-        var raw = auth.username + ":" + auth.password;
+    function encodeBasicAuth(username, password) {
+        var raw = username + ":" + password;
         var bytes = new TextEncoder().encode(raw);
         var bin = "";
         for (var i = 0; i < bytes.length; i++) {
@@ -245,12 +229,12 @@
     function apiFetch(url, options) {
         var opts = options || {};
         var auth = opts.authOverride || state.auth;
-        if (!auth) {
+        if (!auth || !auth.authHeader) {
             return Promise.reject(new Error("Oturum bulunamadı. Lütfen tekrar giriş yapın."));
         }
 
         var headers = new Headers(opts.headers || {});
-        headers.set("Authorization", encodeBasicAuth(auth));
+        headers.set("Authorization", auth.authHeader);
         headers.set("X-Requested-With", "XMLHttpRequest");
         if (!headers.has("Accept")) {
             headers.set("Accept", "application/json");

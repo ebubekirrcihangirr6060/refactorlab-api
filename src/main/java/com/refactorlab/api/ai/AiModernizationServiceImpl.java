@@ -15,6 +15,7 @@ import com.refactorlab.api.service.CodeSnippetServiceImpl;
 import com.refactorlab.api.service.RefactoringRuleService;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -26,7 +27,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -42,9 +45,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
@@ -101,10 +106,11 @@ public class AiModernizationServiceImpl implements AiModernizationService {
     private final Duration cacheTtl;
     private final Clock clock;
     private final MeterRegistry meterRegistry;
+    private final TransactionOperations transactionOperations;
+    private final ExecutorService aiExecutor = Executors.newVirtualThreadPerTaskExecutor();
     private final ConcurrentHashMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
     private final Object cacheWriteLock = new Object();
 
-    @Autowired
     public AiModernizationServiceImpl(
             CodeSnippetService theCodeSnippetService,
             AnalysisEngine theDefaultEngine,
@@ -124,13 +130,44 @@ public class AiModernizationServiceImpl implements AiModernizationService {
                 theRefactoringRuleService,
                 theAnalysisResultDAO,
                 theChatClientBuilderProvider,
+                theProperties,
+                theModelName,
+                theMeterRegistry,
+                (PlatformTransactionManager) null
+        );
+    }
+
+    @Autowired
+    public AiModernizationServiceImpl(
+            CodeSnippetService theCodeSnippetService,
+            AnalysisEngine theDefaultEngine,
+            @Qualifier("sqlQueryEngine") AnalysisEngine theSqlEngine,
+            @Lazy RefactoringCatalog theRefactoringCatalog,
+            RefactoringRuleService theRefactoringRuleService,
+            AnalysisResultDAO theAnalysisResultDAO,
+            ObjectProvider<ChatClient.Builder> theChatClientBuilderProvider,
+            RefactorLabProperties theProperties,
+            @Value("${spring.ai.google.genai.chat.model:none}") String theModelName,
+            MeterRegistry theMeterRegistry,
+            PlatformTransactionManager theTransactionManager) {
+        this(
+                theCodeSnippetService,
+                theDefaultEngine,
+                theSqlEngine,
+                theRefactoringCatalog,
+                theRefactoringRuleService,
+                theAnalysisResultDAO,
+                theChatClientBuilderProvider,
                 theProperties.ai().maxContextRules(),
                 theModelName,
                 theProperties.ai().maxOutputTokens(),
                 theProperties.ai().timeoutSeconds(),
                 theProperties.ai().cacheTtlMinutes(),
                 Clock.systemUTC(),
-                theMeterRegistry
+                theMeterRegistry,
+                theTransactionManager == null
+                        ? TransactionOperations.withoutTransaction()
+                        : new TransactionTemplate(theTransactionManager)
         );
     }
 
@@ -181,6 +218,41 @@ public class AiModernizationServiceImpl implements AiModernizationService {
             long theCacheTtlMinutes,
             Clock theClock,
             MeterRegistry theMeterRegistry) {
+        this(
+                theCodeSnippetService,
+                theDefaultEngine,
+                theSqlEngine,
+                theRefactoringCatalog,
+                theRefactoringRuleService,
+                theAnalysisResultDAO,
+                theChatClientBuilderProvider,
+                theMaxRules,
+                theModelName,
+                theMaxOutputTokens,
+                theTimeoutSeconds,
+                theCacheTtlMinutes,
+                theClock,
+                theMeterRegistry,
+                TransactionOperations.withoutTransaction()
+        );
+    }
+
+    AiModernizationServiceImpl(
+            CodeSnippetService theCodeSnippetService,
+            AnalysisEngine theDefaultEngine,
+            AnalysisEngine theSqlEngine,
+            RefactoringCatalog theRefactoringCatalog,
+            RefactoringRuleService theRefactoringRuleService,
+            AnalysisResultDAO theAnalysisResultDAO,
+            ObjectProvider<ChatClient.Builder> theChatClientBuilderProvider,
+            int theMaxRules,
+            String theModelName,
+            int theMaxOutputTokens,
+            long theTimeoutSeconds,
+            long theCacheTtlMinutes,
+            Clock theClock,
+            MeterRegistry theMeterRegistry,
+            TransactionOperations theTransactionOperations) {
         this.codeSnippetService = theCodeSnippetService;
         this.defaultEngine = theDefaultEngine;
         this.sqlEngine = theSqlEngine;
@@ -195,6 +267,14 @@ public class AiModernizationServiceImpl implements AiModernizationService {
         this.cacheTtl = Duration.ofMinutes(Math.max(0L, theCacheTtlMinutes));
         this.clock = theClock == null ? Clock.systemUTC() : theClock;
         this.meterRegistry = theMeterRegistry == null ? new SimpleMeterRegistry() : theMeterRegistry;
+        this.transactionOperations = theTransactionOperations == null
+                ? TransactionOperations.withoutTransaction()
+                : theTransactionOperations;
+    }
+
+    @PreDestroy
+    void shutdownExecutor() {
+        aiExecutor.shutdownNow();
     }
 
     @Override
@@ -203,7 +283,6 @@ public class AiModernizationServiceImpl implements AiModernizationService {
     }
 
     @Override
-    @Transactional
     public AiModernizationResponse modernize(int snippetId, boolean persist) {
         CodeSnippet snippet = codeSnippetService.findById(snippetId);
         if (snippet == null) {
@@ -269,17 +348,17 @@ public class AiModernizationServiceImpl implements AiModernizationService {
         String userPrompt = buildUserPrompt(snippet, detectedSmells, rag.context(), boundary);
         ChatOptions.Builder<?> chatOptionsBuilder = ChatOptions.builder()
                 .maxTokens(maxOutputTokens);
+        Future<LlmModernization> future = null;
         try {
             ChatClient chatClient = builder.build();
-            LlmModernization llmResult = CompletableFuture.supplyAsync(() -> chatClient
-                            .prompt()
-                            .system(systemPrompt)
-                            .user(userPrompt)
-                            .options(chatOptionsBuilder)
-                            .call()
-                            .entity(LlmModernization.class))
-                    .orTimeout(timeoutSeconds, TimeUnit.SECONDS)
-                    .join();
+            future = aiExecutor.submit(() -> chatClient
+                    .prompt()
+                    .system(systemPrompt)
+                    .user(userPrompt)
+                    .options(chatOptionsBuilder)
+                    .call()
+                    .entity(LlmModernization.class));
+            LlmModernization llmResult = future.get(timeoutSeconds, TimeUnit.SECONDS);
             if (llmResult == null) {
                 throw new IllegalStateException("Empty LLM response");
             }
@@ -322,18 +401,9 @@ public class AiModernizationServiceImpl implements AiModernizationService {
                     aiComplexityAfter,
                     persist
             );
-        } catch (RuntimeException ex) {
-            Throwable cause = (ex instanceof CompletionException && ex.getCause() != null) ? ex.getCause() : ex;
-            boolean isTimeout = cause instanceof TimeoutException;
-            if (isTimeout) {
-                logger.warn("AI modernizasyon cagrisi zaman asimina ugradi (snippetId={}, timeoutSeconds={}).", snippetId, timeoutSeconds);
-            } else {
-                logger.warn("AI modernizasyon cagrisi basarisiz oldu (snippetId={}): {}", snippetId, cause.getClass().getSimpleName());
-            }
-            recordAiCall(isTimeout ? "timeout" : "fallback");
-            String fallbackExplanation = isTimeout
-                    ? "Yapay zeka servisi zaman asimina ugradi; kural tabanli modernizasyon sonucu gosteriliyor."
-                    : "Yapay zeka servisi su anda yanit veremedigi icin kural tabanli modernizasyon sonucu gosteriliyor.";
+        } catch (TimeoutException ex) {
+            logger.warn("AI modernizasyon cagrisi zaman asimina ugradi (snippetId={}, timeoutSeconds={}).", snippetId, timeoutSeconds);
+            recordAiCall("timeout");
             return finalizeResponse(
                     snippet,
                     false,
@@ -341,11 +411,47 @@ public class AiModernizationServiceImpl implements AiModernizationService {
                     rag,
                     detectedSmells,
                     rag.fallbackModernizedCode(),
-                    fallbackExplanation,
+                    "Yapay zeka servisi zaman asimina ugradi; kural tabanli modernizasyon sonucu gosteriliyor.",
                     complexityBefore,
                     complexityAfter,
                     persist
             );
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            logger.warn("AI modernizasyon cagrisi kesintiye ugradi (snippetId={}).", snippetId);
+            recordAiCall("fallback");
+            return finalizeResponse(
+                    snippet,
+                    false,
+                    modelName,
+                    rag,
+                    detectedSmells,
+                    rag.fallbackModernizedCode(),
+                    "Yapay zeka servisi su anda yanit veremedigi icin kural tabanli modernizasyon sonucu gosteriliyor.",
+                    complexityBefore,
+                    complexityAfter,
+                    persist
+            );
+        } catch (ExecutionException | RuntimeException ex) {
+            Throwable cause = (ex instanceof ExecutionException && ex.getCause() != null) ? ex.getCause() : ex;
+            logger.warn("AI modernizasyon cagrisi basarisiz oldu (snippetId={}): {}", snippetId, cause.getClass().getSimpleName());
+            recordAiCall("fallback");
+            return finalizeResponse(
+                    snippet,
+                    false,
+                    modelName,
+                    rag,
+                    detectedSmells,
+                    rag.fallbackModernizedCode(),
+                    "Yapay zeka servisi su anda yanit veremedigi icin kural tabanli modernizasyon sonucu gosteriliyor.",
+                    complexityBefore,
+                    complexityAfter,
+                    persist
+            );
+        } finally {
+            if (future != null && !future.isDone()) {
+                future.cancel(true);
+            }
         }
     }
 
@@ -378,8 +484,10 @@ public class AiModernizationServiceImpl implements AiModernizationService {
             persisted.setComplexityAfter(truncate(complexityAfter, MAX_COMPLEXITY_LENGTH));
             persisted.setCreatedAt(LocalDateTime.now(clock));
             persisted.setReviewStatus(ReviewStatus.PENDING);
-            analysisResultDAO.save(persisted);
-            analysisId = persisted.getId();
+            analysisId = transactionOperations.execute(status -> {
+                analysisResultDAO.save(persisted);
+                return persisted.getId();
+            });
         }
         String unifiedDiff = DiffUtil.unifiedDiff(snippet.getSourceCode(), modernizedCode);
         return new AiModernizationResponse(

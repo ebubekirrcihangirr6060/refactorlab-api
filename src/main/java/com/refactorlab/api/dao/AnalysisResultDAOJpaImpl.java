@@ -32,14 +32,15 @@ public class AnalysisResultDAOJpaImpl implements AnalysisResultDAO {
     @Override
     public List<AnalysisResult> findAll() {
         TypedQuery<AnalysisResult> theQuery = entityManager.createQuery(
-                "FROM AnalysisResult ORDER BY id DESC", AnalysisResult.class);
+                "SELECT a FROM AnalysisResult a JOIN FETCH a.snippet ORDER BY a.id DESC", AnalysisResult.class);
         return theQuery.getResultList();
     }
 
     @Override
     public List<AnalysisResult> findByStatus(ReviewStatus theStatus) {
         TypedQuery<AnalysisResult> theQuery = entityManager.createQuery(
-                "FROM AnalysisResult WHERE reviewStatus = :theStatus ORDER BY id DESC", AnalysisResult.class);
+                "SELECT a FROM AnalysisResult a JOIN FETCH a.snippet WHERE a.reviewStatus = :theStatus ORDER BY a.id DESC",
+                AnalysisResult.class);
         theQuery.setParameter("theStatus", theStatus);
         return theQuery.getResultList();
     }
@@ -47,7 +48,8 @@ public class AnalysisResultDAOJpaImpl implements AnalysisResultDAO {
     @Override
     public List<AnalysisResult> findBySnippetId(int theSnippetId) {
         TypedQuery<AnalysisResult> theQuery = entityManager.createQuery(
-                "FROM AnalysisResult WHERE snippet.id = :theData ORDER BY id DESC", AnalysisResult.class);
+                "SELECT a FROM AnalysisResult a JOIN FETCH a.snippet WHERE a.snippet.id = :theData ORDER BY a.id DESC",
+                AnalysisResult.class);
         theQuery.setParameter("theData", theSnippetId);
         return theQuery.getResultList();
     }
@@ -68,8 +70,8 @@ public class AnalysisResultDAOJpaImpl implements AnalysisResultDAO {
     @Override
     public List<AnalysisResult> findPage(ReviewStatus theStatus, int offset, int limit) {
         String jpql = theStatus != null
-                ? "SELECT a FROM AnalysisResult a WHERE a.reviewStatus = :theStatus ORDER BY a.id DESC"
-                : "SELECT a FROM AnalysisResult a ORDER BY a.id DESC";
+                ? "SELECT a FROM AnalysisResult a JOIN FETCH a.snippet WHERE a.reviewStatus = :theStatus ORDER BY a.id DESC"
+                : "SELECT a FROM AnalysisResult a JOIN FETCH a.snippet ORDER BY a.id DESC";
         TypedQuery<AnalysisResult> theQuery = entityManager.createQuery(jpql, AnalysisResult.class);
         if (theStatus != null) {
             theQuery.setParameter("theStatus", theStatus);
