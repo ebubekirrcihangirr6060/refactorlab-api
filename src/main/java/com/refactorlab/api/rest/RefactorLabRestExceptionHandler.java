@@ -59,6 +59,18 @@ public class RefactorLabRestExceptionHandler {
         return buildResponse(HttpStatus.FORBIDDEN, exc.getMessage());
     }
 
+    // 409 - analiz zaten incelenmiş
+    @ExceptionHandler
+    public ResponseEntity<RefactorLabErrorResponse> handleException(AnalysisAlreadyReviewedException exc) {
+        return buildResponse(HttpStatus.CONFLICT, exc.getMessage());
+    }
+
+    // 409 - aynı koku adıyla kural zaten var
+    @ExceptionHandler
+    public ResponseEntity<RefactorLabErrorResponse> handleException(DuplicateSmellNameException exc) {
+        return buildResponse(HttpStatus.CONFLICT, exc.getMessage());
+    }
+
     // 400 - Bean Validation hataları (@Valid)
     @ExceptionHandler
     public ResponseEntity<RefactorLabErrorResponse> handleException(MethodArgumentNotValidException exc) {

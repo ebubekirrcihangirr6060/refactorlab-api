@@ -266,6 +266,15 @@ public class AnalysisServiceImpl implements AnalysisService {
                 theReviewer = theAuthentication.getName();
             }
         }
+        if (theResult.getReviewStatus() != null && theResult.getReviewStatus() != ReviewStatus.PENDING) {
+            throw new com.refactorlab.api.rest.AnalysisAlreadyReviewedException(
+                    "Bu analiz zaten incelenmiş (" + theResult.getReviewStatus() + "); yalnızca PENDING analizler incelenebilir.");
+        }
+        String theOwner = theResult.getSnippet() != null ? theResult.getSnippet().getOwnerUsername() : null;
+        if (theOwner != null && theOwner.equals(theReviewer)) {
+            throw new com.refactorlab.api.rest.SnippetAccessDeniedException(
+                    "Kendi kod parçanıza ait analizi onaylayamaz veya reddedemezsiniz.");
+        }
         theResult.setReviewStatus(theRequest.status());
         theResult.setReviewedBy(theReviewer);
         theResult.setReviewedAt(LocalDateTime.now());
