@@ -34,3 +34,7 @@ build/
 
 # Girisim calismasi (ders projesine dahil degil)
 girisim/
+
+# Gizli ortam degiskenleri (API anahtarlari)
+.env
+
