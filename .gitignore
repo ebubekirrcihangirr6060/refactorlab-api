@@ -39,3 +39,4 @@ girisim/
 .env
 
 deploy/secrets.env
+.firebase/
