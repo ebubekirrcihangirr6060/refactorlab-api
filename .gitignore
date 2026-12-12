@@ -38,3 +38,4 @@ girisim/
 # Gizli ortam degiskenleri (API anahtarlari)
 .env
 
+deploy/secrets.env
