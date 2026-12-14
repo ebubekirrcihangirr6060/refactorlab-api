@@ -4,6 +4,10 @@ networks:
   nosqlnet:
     name: nosqlnet
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.19.0.0/16
+          ip_range: 172.19.1.0/24  # dinamik IP'ler buradan; Riak sabit IP'leri cakismaz
 
 volumes:
   cass1_data:
@@ -214,7 +218,8 @@ services:
     container_name: riak1
     hostname: riak1
     networks:
-      - nosqlnet
+      nosqlnet:
+        ipv4_address: 172.19.0.9  # Riak dugum adi IP'ye bagli, yeniden baslatmada sabit kalmali
     ports:
       - "8087:8087"
       - "8098:8098"
@@ -235,7 +240,8 @@ services:
     container_name: riak2
     hostname: riak2
     networks:
-      - nosqlnet
+      nosqlnet:
+        ipv4_address: 172.19.0.10  # Riak dugum adi IP'ye bagli, yeniden baslatmada sabit kalmali
     depends_on:
       riak1:
         condition: service_healthy
@@ -257,7 +263,8 @@ services:
     container_name: riak3
     hostname: riak3
     networks:
-      - nosqlnet
+      nosqlnet:
+        ipv4_address: 172.19.0.2  # Riak dugum adi IP'ye bagli, yeniden baslatmada sabit kalmali
     depends_on:
       riak1:
         condition: service_healthy
