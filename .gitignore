@@ -40,3 +40,8 @@ girisim/
 
 deploy/secrets.env
 .firebase/
+
+# Kisisel bilgi iceren dosyalar (sadece yerelde)
+nosql/rapor/rapor.html
+nosql/rapor/2407231066_*.pdf
+nosql/demo/slaytlar.html

@@ -1,0 +1,108 @@
+[
+  {
+    "id": 1,
+    "username": "admin_ayse",
+    "full_name": "Ayse Yilmaz",
+    "email": "ayse.yilmaz@refactorlab.io",
+    "roles": [
+      "ADMIN",
+      "REVIEWER"
+    ],
+    "primary_role": "ADMIN",
+    "team": "Platform Architecture",
+    "enabled": true,
+    "created_at": "2026-04-22T16:00:00Z"
+  },
+  {
+    "id": 2,
+    "username": "rev_mehmet",
+    "full_name": "Mehmet Kaya",
+    "email": "mehmet.kaya@refactorlab.io",
+    "roles": [
+      "REVIEWER"
+    ],
+    "primary_role": "REVIEWER",
+    "team": "Core Banking",
+    "enabled": true,
+    "created_at": "2026-04-27T16:00:00Z"
+  },
+  {
+    "id": 3,
+    "username": "rev_zeynep",
+    "full_name": "Zeynep Demir",
+    "email": "zeynep.demir@refactorlab.io",
+    "roles": [
+      "REVIEWER",
+      "DEVELOPER"
+    ],
+    "primary_role": "REVIEWER",
+    "team": "Order & Payments",
+    "enabled": true,
+    "created_at": "2026-05-02T16:00:00Z"
+  },
+  {
+    "id": 4,
+    "username": "rev_can",
+    "full_name": "Can Ozturk",
+    "email": "can.ozturk@refactorlab.io",
+    "roles": [
+      "REVIEWER"
+    ],
+    "primary_role": "REVIEWER",
+    "team": "Data & Analytics",
+    "enabled": true,
+    "created_at": "2026-05-07T16:00:00Z"
+  },
+  {
+    "id": 5,
+    "username": "dev_ali",
+    "full_name": "Ali Celik",
+    "email": "ali.celik@refactorlab.io",
+    "roles": [
+      "DEVELOPER"
+    ],
+    "primary_role": "DEVELOPER",
+    "team": "Core Banking",
+    "enabled": true,
+    "created_at": "2026-05-12T16:00:00Z"
+  },
+  {
+    "id": 6,
+    "username": "dev_elif",
+    "full_name": "Elif Sahin",
+    "email": "elif.sahin@refactorlab.io",
+    "roles": [
+      "DEVELOPER"
+    ],
+    "primary_role": "DEVELOPER",
+    "team": "Order & Payments",
+    "enabled": true,
+    "created_at": "2026-05-17T16:00:00Z"
+  },
+  {
+    "id": 7,
+    "username": "dev_burak",
+    "full_name": "Burak Arslan",
+    "email": "burak.arslan@refactorlab.io",
+    "roles": [
+      "DEVELOPER"
+    ],
+    "primary_role": "DEVELOPER",
+    "team": "Inventory",
+    "enabled": true,
+    "created_at": "2026-05-22T16:00:00Z"
+  },
+  {
+    "id": 8,
+    "username": "dev_selin",
+    "full_name": "Selin Aydin",
+    "email": "selin.aydin@refactorlab.io",
+    "roles": [
+      "DEVELOPER"
+    ],
+    "primary_role": "DEVELOPER",
+    "team": "Data & Analytics",
+    "enabled": true,
+    "created_at": "2026-05-27T16:00:00Z"
+  }
+]

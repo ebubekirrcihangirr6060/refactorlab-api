@@ -1,0 +1,303 @@
+name: refactorlab-nosql
+
+networks:
+  nosqlnet:
+    name: nosqlnet
+    driver: bridge
+
+volumes:
+  cass1_data:
+  cass2_data:
+  cass3_data:
+  mongo1_data:
+  mongo2_data:
+  mongo3_data:
+  riak1_data:
+  riak2_data:
+  riak3_data:
+  neo4j_data:
+  neo4j_logs:
+
+services:
+  # ============================================================================
+  # Apache Cassandra 4.1 - 3-Node Distributed Ring (RF=3, NetworkTopologyStrategy)
+  # ============================================================================
+  cass1:
+    image: cassandra:4.1
+    container_name: cass1
+    hostname: cass1
+    networks:
+      - nosqlnet
+    ports:
+      - "9042:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: RefactorLabCluster
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_RACK: rack1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      CASSANDRA_SEEDS: cass1
+      CASSANDRA_NUM_TOKENS: 16
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    volumes:
+      - cass1_data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
+      interval: 20s
+      timeout: 15s
+      retries: 15
+      start_period: 60s
+    restart: unless-stopped
+
+  cass2:
+    image: cassandra:4.1
+    container_name: cass2
+    hostname: cass2
+    networks:
+      - nosqlnet
+    depends_on:
+      cass1:
+        condition: service_healthy
+    environment:
+      CASSANDRA_CLUSTER_NAME: RefactorLabCluster
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_RACK: rack1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      CASSANDRA_SEEDS: cass1
+      CASSANDRA_NUM_TOKENS: 16
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    volumes:
+      - cass2_data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
+      interval: 20s
+      timeout: 15s
+      retries: 15
+      start_period: 60s
+    restart: unless-stopped
+
+  cass3:
+    image: cassandra:4.1
+    container_name: cass3
+    hostname: cass3
+    networks:
+      - nosqlnet
+    depends_on:
+      cass2:
+        condition: service_healthy   # sirali katilim: ayni anda katilinca token cakismasi olur
+    environment:
+      CASSANDRA_CLUSTER_NAME: RefactorLabCluster
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_RACK: rack1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      CASSANDRA_SEEDS: cass1
+      CASSANDRA_NUM_TOKENS: 16
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    volumes:
+      - cass3_data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
+      interval: 20s
+      timeout: 15s
+      retries: 15
+      start_period: 60s
+    restart: unless-stopped
+
+  # ============================================================================
+  # MongoDB 7 - 3-Member Replica Set (rs0) + Idempotent One-Shot Initializer
+  # ============================================================================
+  mongo1:
+    image: mongo:7
+    container_name: mongo1
+    hostname: mongo1
+    networks:
+      - nosqlnet
+    ports:
+      - "27017:27017"
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
+    volumes:
+      - mongo1_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  mongo2:
+    image: mongo:7
+    container_name: mongo2
+    hostname: mongo2
+    networks:
+      - nosqlnet
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
+    volumes:
+      - mongo2_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  mongo3:
+    image: mongo:7
+    container_name: mongo3
+    hostname: mongo3
+    networks:
+      - nosqlnet
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
+    volumes:
+      - mongo3_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  mongo-init:
+    image: mongo:7
+    container_name: mongo-init
+    networks:
+      - nosqlnet
+    depends_on:
+      mongo1:
+        condition: service_healthy
+      mongo2:
+        condition: service_healthy
+      mongo3:
+        condition: service_healthy
+    restart: "no"
+    entrypoint:
+      - bash
+      - -c
+      - |
+        mongosh --host mongo1:27017 --eval '
+          try {
+            const st = rs.status();
+            if (st.ok === 1) {
+              print("Replica set rs0 already initialized.");
+            }
+          } catch (e) {
+            print("Initializing replica set rs0 with mongo1, mongo2, mongo3...");
+            rs.initiate({
+              _id: "rs0",
+              members: [
+                { _id: 0, host: "mongo1:27017", priority: 2 },
+                { _id: 1, host: "mongo2:27017", priority: 1 },
+                { _id: 2, host: "mongo3:27017", priority: 1 }
+              ]
+            });
+            print("Waiting for PRIMARY election...");
+            for (let i = 0; i < 30; i++) {
+              sleep(1000);
+              const s = rs.status();
+              if (s.members && s.members.some(m => m.stateStr === "PRIMARY")) {
+                print("PRIMARY elected successfully.");
+                break;
+              }
+            }
+          }
+        '
+
+  # ============================================================================
+  # Riak KV - 3-Node Masterless Dynamo Ring (n_val=3)
+  # ============================================================================
+  riak1:
+    image: basho/riak-kv:ubuntu-2.2.3
+    container_name: riak1
+    hostname: riak1
+    networks:
+      - nosqlnet
+    ports:
+      - "8087:8087"
+      - "8098:8098"
+    environment:
+      CLUSTER_NAME: refactorlab
+    volumes:
+      - riak1_data:/var/lib/riak
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://$$(hostname):8098/ping | grep -q OK"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+  riak2:
+    image: basho/riak-kv:ubuntu-2.2.3
+    container_name: riak2
+    hostname: riak2
+    networks:
+      - nosqlnet
+    depends_on:
+      riak1:
+        condition: service_healthy
+    environment:
+      CLUSTER_NAME: refactorlab
+      COORDINATOR_NODE: riak1
+    volumes:
+      - riak2_data:/var/lib/riak
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://$$(hostname):8098/ping | grep -q OK"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+  riak3:
+    image: basho/riak-kv:ubuntu-2.2.3
+    container_name: riak3
+    hostname: riak3
+    networks:
+      - nosqlnet
+    depends_on:
+      riak1:
+        condition: service_healthy
+    environment:
+      CLUSTER_NAME: refactorlab
+      COORDINATOR_NODE: riak1
+    volumes:
+      - riak3_data:/var/lib/riak
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://$$(hostname):8098/ping | grep -q OK"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+  # ============================================================================
+  # Neo4j 5 Community - Single-Node Property Graph Database
+  # ============================================================================
+  neo4j:
+    image: neo4j:5-community
+    container_name: neo4j
+    hostname: neo4j
+    networks:
+      - nosqlnet
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/refactorlab123
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p refactorlab123 'RETURN 1' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped

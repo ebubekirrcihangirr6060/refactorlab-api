@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RefactorLab Verisi Üzerinde Dağıtık NoSQL Mimarisi: Cassandra, MongoDB, Riak KV ve Neo4j</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 10.5pt;
+      color: #1e293b;
+      background-color: #eef2f6;
+    }
+
+    body {
+      margin: 0 auto;
+      padding: 20px;
+      max-width: 210mm;
+      background-color: #ffffff;
+      font-family: Georgia, "Times New Roman", "Liberation Serif", serif;
+      line-height: 1.58;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    @media print {
+      html {
+        background-color: #ffffff;
+      }
+      body {
+        margin: 0;
+        padding: 0;
+        max-width: none;
+        box-shadow: none;
+      }
+    }
+
+    @media screen {
+      body {
+        margin: 24px auto;
+        padding: 20mm 18mm;
+        box-shadow: 0 4px 24px rgba(15, 23, 42, 0.12);
+      }
+    }
+
+    /* Kapak Sayfası */
+    .cover-page {
+      min-height: 248mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+      padding: 12mm 6mm 8mm 6mm;
+      border: 1.5pt solid #1b365d;
+      outline: 0.5pt solid #94a3b8;
+      outline-offset: -4mm;
+    }
+
+    .cover-header {
+      padding-top: 8mm;
+    }
+
+    .cover-university {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 14pt;
+      font-weight: 700;
+      letter-spacing: 1.2pt;
+      color: #1b365d;
+      text-transform: uppercase;
+      margin: 0 0 4mm 0;
+    }
+
+    .cover-course {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 11.5pt;
+      font-weight: 600;
+      color: #475569;
+      margin: 0;
+      padding-bottom: 5mm;
+      border-bottom: 1.5pt solid #1b365d;
+      display: inline-block;
+    }
+
+    .cover-center {
+      margin: auto 0;
+      padding: 10mm 4mm;
+    }
+
+    .cover-kicker {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 9.5pt;
+      font-weight: 600;
+      letter-spacing: 1.4pt;
+      color: #2c5282;
+      text-transform: uppercase;
+      margin-bottom: 5mm;
+    }
+
+    .cover-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 20pt;
+      font-weight: 700;
+      line-height: 1.32;
+      color: #0f172a;
+      margin: 0 0 6mm 0;
+    }
+
+    .cover-subtitle {
+      font-size: 11pt;
+      font-style: italic;
+      color: #475569;
+      margin: 0 auto 8mm auto;
+      max-width: 140mm;
+    }
+
+    .cover-badges {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4mm;
+    }
+
+    .badge {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 8.5pt;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 3px;
+      border: 1px solid #cbd5e1;
+      background-color: #f8fafc;
+      color: #1b365d;
+    }
+
+    .cover-meta {
+      width: 82%;
+      margin: 0 auto 8mm auto;
+      border-collapse: collapse;
+      text-align: left;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 10pt;
+    }
+
+    .cover-meta th,
+    .cover-meta td {
+      padding: 6px 12px;
+      border: 1px solid #cbd5e1;
+    }
+
+    .cover-meta th {
+      width: 38%;
+      background-color: #f1f5f9;
+      color: #1b365d;
+      font-weight: 600;
+    }
+
+    .cover-meta td {
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+
+    .cover-footer {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 9pt;
+      color: #64748b;
+      padding-bottom: 4mm;
+    }
+
+    /* Başlıklar ve Sayfa Sonları */
+    h1 {
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      font-size: 15.5pt;
+      font-weight: 700;
+      color: #1b365d;
+      border-bottom: 2pt solid #1b365d;
+      padding-bottom: 4px;
+      margin: 0 0 12px 0;
+      page-break-before: always;
+      break-before: page;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    h2 {
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      font-size: 12pt;
+      font-weight: 700;
+      color: #23436e;
+      margin: 18px 0 8px 0;
+      padding-bottom: 2px;
+      border-bottom: 0.75pt solid #cbd5e1;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    h3 {
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: #334155;
+      margin: 13px 0 5px 0;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    p {
+      margin: 0 0 9px 0;
+      text-align: justify;
+      hyphens: auto;
+    }
+
+    ul, ol {
+      margin: 4px 0 10px 0;
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 4px;
+      text-align: justify;
+    }
+
+    /* Kod Blokları */
+    code {
+      font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+      font-size: 8.8pt;
+      background-color: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 2px;
+      color: #0f172a;
+    }
+
+    pre {
+      font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+      font-size: 8.2pt;
+      line-height: 1.42;
+      background-color: #f3f4f6;
+      border: 1px solid #d1d5db;
+      border-left: 3.5px solid #1b365d;
+      padding: 8px 10px;
+      margin: 6px 0 11px 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      color: #111827;
+    }
+
+    pre.output-block {
+      background-color: #f8fafc;
+      border-left-color: #0f766e;
+    }
+
+    .code-caption {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 8.5pt;
+      font-weight: 600;
+      color: #475569;
+      margin: 8px 0 2px 0;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+
+    /* Tablolar */
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 14px 0;
+      font-size: 9pt;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    table.data-table th,
+    table.data-table td {
+      border: 1px solid #94a3b8;
+      padding: 6px 8px;
+      vertical-align: top;
+      text-align: left;
+    }
+
+    table.data-table thead th {
+      background-color: #1b365d;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    table.data-table tbody tr:nth-child(even) {
+      background-color: #f8fafc;
+    }
+
+    table.data-table tr {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .num {
+      text-align: right !important;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bilgi Kutuları */
+    .callout {
+      background-color: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #1b365d;
+      padding: 9px 12px;
+      margin: 10px 0 12px 0;
+      font-size: 9.6pt;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .callout-title {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-weight: 700;
+      color: #1b365d;
+      margin-bottom: 4px;
+      font-size: 9.5pt;
+    }
+
+    .placeholder {
+      background-color: #fef9c3;
+      border: 1px dashed #ca8a04;
+      padding: 1px 6px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 9pt;
+      font-weight: 600;
+      color: #854d0e;
+    }
+
+    /* Özet Metrik Kartları */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 10px 0 14px 0;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .stat-card {
+      border: 1px solid #cbd5e1;
+      border-top: 3px solid #1b365d;
+      background-color: #f8fafc;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 15pt;
+      font-weight: 700;
+      color: #1b365d;
+      line-height: 1.2;
+    }
+
+    .stat-label {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 8pt;
+      color: #475569;
+      margin-top: 2px;
+    }
+
+    /* HTML Mimari Diyagram (ASCII'siz Div Kutuları) */
+    .arch-diagram {
+      border: 1px solid #94a3b8;
+      background-color: #f8fafc;
+      padding: 12px;
+      margin: 12px 0 16px 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .arch-caption {
+      font-size: 9pt;
+      font-weight: 700;
+      color: #1b365d;
+      text-align: center;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .arch-row {
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .arch-box {
+      border: 1.2px solid #334155;
+      background-color: #ffffff;
+      border-radius: 4px;
+      padding: 7px 10px;
+      text-align: center;
+      flex: 1;
+    }
+
+    .arch-box-title {
+      font-size: 8.8pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+
+    .arch-box-sub {
+      font-size: 7.8pt;
+      color: #475569;
+      line-height: 1.3;
+    }
+
+    .arch-arrow {
+      text-align: center;
+      font-size: 11pt;
+      color: #1b365d;
+      font-weight: 700;
+      margin: 4px 0;
+      line-height: 1;
+    }
+
+    .arch-net-frame {
+      border: 1.5px dashed #1b365d;
+      background-color: #eef2f7;
+      border-radius: 5px;
+      padding: 9px;
+    }
+
+    .arch-net-label {
+      font-size: 8.2pt;
+      font-weight: 700;
+      color: #1b365d;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .arch-db-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .arch-db {
+      background-color: #ffffff;
+      border: 1px solid #94a3b8;
+      border-top: 3.5px solid #1b365d;
+      border-radius: 4px;
+      padding: 7px 6px;
+      text-align: center;
+    }
+
+    .arch-db.db-cass { border-top-color: #0369a1; }
+    .arch-db.db-mongo { border-top-color: #15803d; }
+    .arch-db.db-riak { border-top-color: #b45309; }
+    .arch-db.db-neo4j { border-top-color: #6d28d9; }
+
+    .arch-db-name {
+      font-size: 8.8pt;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .arch-db-role {
+      font-size: 7.4pt;
+      color: #475569;
+      margin: 2px 0 6px 0;
+    }
+
+    .node-pills {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-bottom: 5px;
+    }
+
+    .node-pill {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 7.2pt;
+      background-color: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 3px;
+      padding: 2px 4px;
+      color: #1e293b;
+    }
+
+    .arch-db-port {
+      font-size: 7.2pt;
+      font-weight: 600;
+      color: #334155;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 4px;
+    }
+
+    /* Sorun Kartları (Bölüm 7) */
+    .issue-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      overflow: hidden;
+    }
+
+    .issue-header {
+      background-color: #1b365d;
+      color: #ffffff;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 10pt;
+      font-weight: 700;
+      padding: 6px 11px;
+    }
+
+    .issue-body {
+      padding: 9px 12px;
+      background-color: #ffffff;
+    }
+
+    .issue-body p {
+      margin-bottom: 6px;
+      font-size: 9.6pt;
+    }
+
+    .issue-label {
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-weight: 700;
+      color: #1b365d;
+    }
+
+    /* İçindekiler */
+    .toc-box {
+      border: 1px solid #cbd5e1;
+      background-color: #f8fafc;
+      padding: 10px 16px;
+      margin-top: 14px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 9.4pt;
+    }
+
+    .toc-title {
+      font-weight: 700;
+      color: #1b365d;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 3px;
+    }
+
+    .toc-list {
+      list-style: none;
+      padding-left: 0;
+      margin: 0;
+      columns: 2;
+      column-gap: 20px;
+    }
+
+    .toc-list li {
+      margin-bottom: 3px;
+      text-align: left;
+    }
+
+    /* Ek Dosya Ağacı Tablosu */
+    .tree-path {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 8.4pt;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .keywords {
+      font-size: 9.5pt;
+      color: #334155;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+    }
+  
+    /* baski duzeltmeleri */
+    table { width:100% !important; table-layout:fixed; border-collapse:collapse; }
+    th, td { word-wrap:break-word; overflow-wrap:anywhere; hyphens:auto; font-size:9.5pt; }
+    td code, th code { white-space:normal; overflow-wrap:anywhere; }
+    tr, .issue-card, pre, figure, .diagram, .arch, .card { break-inside:avoid; page-break-inside:avoid; }
+    thead { display:table-header-group; }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+    h1, h2, h3, h4 { break-after:avoid; page-break-after:avoid; }
+    h2, h3, h4 { break-inside:avoid; }
+    p { orphans:3; widows:3; }
+  </style>
+</head>
+<body>
+
+  <!-- ======================= KAPAK SAYFASI ======================= -->
+  <section class="cover-page">
+    <div class="cover-header">
+      <div class="cover-university">Gümüşhane Üniversitesi</div>
+      <div class="cover-course">İlişkisel Olmayan Veritabanları — Proje Raporu</div>
+    </div>
+
+    <div class="cover-center">
+      <div class="cover-kicker">Çoklu Veri Modeli (Polyglot Persistence) Uygulaması</div>
+      <div class="cover-title">RefactorLab Verisi Üzerinde Dağıtık NoSQL Mimarisi:<br>Cassandra, MongoDB, Riak KV ve Neo4j</div>
+      <div class="cover-subtitle">
+        Kod Analizi ve Refactoring Platformu Verilerinin Geniş Sütun, Belge, Anahtar-Değer ve Graf Veritabanlarında
+        Dağıtık Docker Konteyner Ortamında Modellenmesi, Sorgulanması ve Hata Toleransı Değerlendirmesi
+      </div>
+      <div class="cover-badges">
+        <span class="badge">Apache Cassandra 4.1 (RF=3)</span>
+        <span class="badge">MongoDB 7 (Replica Set rs0)</span>
+        <span class="badge">Riak KV 2.2.3 (n_val=3)</span>
+        <span class="badge">Neo4j 5 Community</span>
+      </div>
+    </div>
+
+    <div>
+      <table class="cover-meta">
+        <tr>
+          <th>Ders</th>
+          <td>İlişkisel Olmayan Veritabanları</td>
+        </tr>
+        <tr>
+          <th>Üniversite</th>
+          <td>Gümüşhane Üniversitesi</td>
+        </tr>
+        <tr>
+          <th>Tarih</th>
+          <td>Aralık 2026</td>
+        </tr>
+        <tr>
+          <th>Kurulum Modu</th>
+          <td>Docker konteyner (dağıtık)</td>
+        </tr>
+      </table>
+      <div class="cover-footer">
+        Proje Deposu: RefactorLab / <code>nosql/</code> &bull; 10 Aktif Konteyner &bull; 4 NoSQL Paradigması
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= 1. ÖZET ======================= -->
+  <h1>1. Özet</h1>
+
+  <p>
+    Bu çalışma, <em>Sunucu Uygulama</em> dersi kapsamında Spring Boot ve MySQL ile geliştirilmiş olan
+    <strong>RefactorLab</strong> kod analizi ve refactoring öneri platformunun veri modelini, tek bir ilişkisel
+    veritabanı sınırlarının ötesine taşıyarak dört temel NoSQL paradigması üzerinde dağıtık biçimde kurgulamayı
+    amaçlamaktadır. Teknolojik heterojenlikten yararlanan <em>Çoklu Kalıcılık (Polyglot Persistence)</em> yaklaşımıyla;
+    yüksek yazma hacimli zaman serisi geçmişi için <strong>Apache Cassandra 4.1</strong> (Geniş Sütun), iç içe
+    belgelerle zenginleştirilmiş analiz raporları ve yönetici analitiği için <strong>MongoDB 7</strong> (Belge),
+    SHA-256 tabanlı düşük gecikmeli önbellek ve oturum erişimi için <strong>Riak KV 2.2.3</strong> (Anahtar-Değer)
+    ve sınıflar, kod kokuları ile refactoring kuralları arasındaki çok adımlı ilişkisel gezintiler için
+    <strong>Neo4j 5 Community</strong> (Graf) konumlandırılmıştır.
+  </p>
+
+  <p>
+    Kurulum, <code>nosql/docker-compose.yml</code> dosyası aracılığıyla izole bir Docker köprü ağı
+    (<code>nosqlnet</code>) üzerinde toplam <strong>10 aktif konteyner</strong> (3 Cassandra, 3 MongoDB, 3 Riak KV
+    ve lisans kısıtı gereği tek düğümlü 1 Neo4j) ve tek seferlik <code>mongo-init</code> başlatıcısı ile
+    gerçekleştirilmiştir. Deterministik (<code>seed=42</code>) veri üreticisiyle <strong>8 kullanıcı</strong>,
+    <strong>15 refactoring kuralı</strong>, <strong>300 kod parçacığı</strong> ve son 180 güne yayılmış
+    <strong>1.200 analiz sonucu</strong> üretilmiş; tek bir Python yükleyicisi (<code>load_all.py</code>) üzerinden
+    her veritabanının kendi erişim desenine uygun olarak aktarılmıştır.
+  </p>
+
+  <p>
+    Deneysel doğrulama aşamasında tüm konteynerlerin <code>healthy</code> durumda çalıştığı, MongoDB üç üyeli
+    <code>rs0</code> replica setinde <code>mongo1</code> durdurulduğunda <code>mongo2</code> düğümünün otomatik
+    <code>PRIMARY</code> seçildiği ve <code>1200</code> analiz belgesinin kesintisiz okunabildiği canlı failover
+    testiyle kanıtlanmıştır. Ayrıca Cassandra’nın ayarlanabilir tutarlılık (<code>QUORUM</code> / <code>ONE</code> /
+    <code>ALL</code>), Riak KV’nin <code>n_val=3</code> masterless Dynamo halkası ve Neo4j’nin <code>1.589</code>
+    düğümden oluşan ilişkisel grafı üzerindeki karmaşık sorgular ile CAP teoremi eksenindeki mimari ödünleşimler
+    karşılaştırmalı olarak raporlanmıştır.
+  </p>
+
+  <div class="keywords">
+    <strong>Anahtar Kelimeler:</strong> NoSQL, Polyglot Persistence, Apache Cassandra, MongoDB Replica Set,
+    Riak KV, Neo4j, Docker Compose, Hata Toleransı, CAP Teoremi, RefactorLab.
+  </div>
+
+  <div class="toc-box">
+    <div class="toc-title">Rapor İçeriği</div>
+    <ul class="toc-list">
+      <li>1. Özet</li>
+      <li>2. Problem ve Veri Seti</li>
+      <li>3. Mimari Tasarım</li>
+      <li>4. Kurulum Adımları</li>
+      <li>5. Veritabanı Uygulamaları ve Sorgular</li>
+      <li>6. Hata Toleransı (Failover) Testleri</li>
+      <li>7. Karşılaşılan Sorunlar ve Yapay Zekânın Katkısı</li>
+      <li>8. CAP Teoremi Açısından Karşılaştırma</li>
+      <li>9. Sonuç</li>
+      <li>Ek: Proje Dosya Yapısı</li>
+    </ul>
+  </div>
+
+  <!-- ======================= 2. PROBLEM VE VERİ SETİ ======================= -->
+  <h1>2. Problem ve Veri Seti</h1>
+
+  <h2>2.1 RefactorLab Problemi ve İlişkisel Sınırlar</h2>
+  <p>
+    <strong>RefactorLab</strong>, <em>Sunucu Uygulama</em> dersinde Spring Boot ve MySQL kullanılarak geliştirilen,
+    miras (<em>legacy</em>) Java ve SQL kod parçacıklarında kod kokularını (<em>code smells</em>) tespit eden,
+    kural tabanlı (<code>RULE</code>) veya yapay zekâ destekli (<code>GEMINI</code>) refactoring önerileri üreten ve
+    incelemeci (<em>reviewer</em>) onay akışı sunan bir kod analizi API’sidir. Başlangıçtaki ilişkisel MySQL şeması
+    <code>users</code>, <code>roles</code>, <code>code_snippet</code>, <code>refactoring_rule</code> ve
+    <code>analysis_result</code> tabloları etrafında normalize edilmiştir.
+  </p>
+  <p>
+    Platformun gerçek kullanım senaryoları incelendiğinde, birbiriyle çelişen dört farklı erişim deseni ortaya
+    çıkmaktadır: (1) sürekli akan analiz kayıtlarının proje ve zamana göre yüksek hızda yazılması, (2) her analizde
+    değişken sayıda kod kokusu ve alt belge içeren raporların tek seferde okunup yönetici panelinde çok boyutlu
+    özetlenmesi, (3) aynı kaynak kodun SHA-256 özeti üzerinden milisaniye altı önbellek okuması yapılması ve
+    (4) farklı projelerdeki sınıfların paylaştığı kod kokuları ile birlikte görülme örüntülerinin derinlikten bağımsız
+    olarak gezilmesi. Bu dört iş yükünün tek bir MySQL örneğinde birleştirilmesi çoklu <code>JOIN</code> darboğazları,
+    şema katılığı ve yatay ölçekleme zorluğu yarattığından veriler dört uzmanlaşmış NoSQL modeline taşınmıştır.
+  </p>
+
+  <h2>2.2 Neden Dört Farklı NoSQL Modeli?</h2>
+  <ul>
+    <li><strong>Geniş Sütun (Apache Cassandra 4.1):</strong> Proje zaman çizelgesi, inceleme kuyruğu ve günlük koku sayaçları gibi sorgu odaklı (<em>query-first</em>) yüksek yazma/okuma erişimleri için seçilmiştir.</li>
+    <li><strong>Belge (MongoDB 7):</strong> İç içe <code>smells</code> dizisi ve gömülü <code>snippet</code> alt belgesiyle zengin analiz raporlarını tek belgede tutmak ve <code>$unwind</code>, <code>$lookup</code>, <code>$facet</code> boru hatlarıyla analitik üretmek için seçilmiştir.</li>
+    <li><strong>Anahtar-Değer (Riak KV 2.2.3):</strong> Kaynak kod SHA-256 özeti ile önbelleğe alınmış son analiz sonuçları (<code>analysis_cache</code>), kullanıcı oturumları (<code>user_sessions</code>) ve kural sözlüğü (<code>rules</code>) için yüksek erişilebilir (AP) anahtar erişimi sağlamak üzere seçilmiştir.</li>
+    <li><strong>Graf (Neo4j 5 Community):</strong> <code>User</code>, <code>Project</code>, <code>Class</code>, <code>Snippet</code>, <code>Analysis</code>, <code>Smell</code>, <code>Rule</code> ve <code>Technique</code> düğümleri arasındaki çok adımlı yolları (<code>shortestPath</code>) ve birlikte görülme ilişkilerini <em>index-free adjacency</em> avantajıyla sorgulamak için seçilmiştir.</li>
+  </ul>
+
+  <h2>2.3 Sentetik Veri Seti Yapısı</h2>
+  <p>
+    Veri seti yalnızca Python standart kütüphanesi kullanan <code>nosql/data/generate_data.py</code> betiği ile
+    deterministik olarak (<code>RANDOM_SEED = 42</code>) üretilmiştir. Üretilen kayıtlar 6 kurumsal projeye
+    (<code>LegacyBillingEngine</code>, <code>CoreBankingLedger</code>, <code>OrderFulfillmentService</code>,
+    <code>InventorySyncWorker</code>, <code>CustomerPortalAPI</code>, <code>ReportingWarehouseETL</code>), her proje
+    altında 5 sınıfa (toplam 30 sınıf) ve son <strong>180 güne</strong> dağılmıştır.
+  </p>
+
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="stat-value">8</div>
+      <div class="stat-label">Kullanıcı (<code>users.json</code>)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">15</div>
+      <div class="stat-label">Refactoring Kuralı (<code>rules.json</code>)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">300</div>
+      <div class="stat-label">Kod Parçacığı (<code>snippets.json</code>)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">1.200</div>
+      <div class="stat-label">Analiz Sonucu (<code>analyses.json</code>)</div>
+    </div>
+  </div>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Dosya</th>
+        <th class="num">Kayıt Sayısı</th>
+        <th>Temel Alanlar</th>
+        <th>Alan Dağılımı / Özellikler</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>users.json</code></td>
+        <td class="num">8</td>
+        <td><code>id</code>, <code>username</code>, <code>roles</code>, <code>primary_role</code>, <code>team</code></td>
+        <td>1 ADMIN (<code>admin_ayse</code>), 3 REVIEWER, 4 DEVELOPER; 4 farklı mühendislik ekibi</td>
+      </tr>
+      <tr>
+        <td><code>rules.json</code></td>
+        <td class="num">15</td>
+        <td><code>id</code>, <code>smell_name</code>, <code>slug</code>, <code>category</code>, <code>technique</code>, <code>severity</code></td>
+        <td>Java ve SQL kod kokuları (ör. <em>N+1 Query</em>, <em>SQL Injection</em>, <em>God Class</em>, <em>Long Method</em>)</td>
+      </tr>
+      <tr>
+        <td><code>snippets.json</code></td>
+        <td class="num">300</td>
+        <td><code>id</code>, <code>project_name</code>, <code>class_name</code>, <code>language</code>, <code>source_code_sha256</code></td>
+        <td>6 proje &times; 5 sınıf (30 sınıf); ~%65 JAVA, ~%35 SQL; 4 karmaşıklık düzeyi (LOW–CRITICAL)</td>
+      </tr>
+      <tr>
+        <td><code>analyses.json</code></td>
+        <td class="num">1.200</td>
+        <td><code>id</code>, <code>snippet_id</code>, <code>engine_name</code>, <code>smells[]</code>, <code>review_status</code>, <code>created_at</code></td>
+        <td>~%55 RULE / %45 GEMINI; 1–4 tespit edilen koku; APPROVED (%56), PENDING (%24), REJECTED (%20)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ======================= 3. MİMARİ ======================= -->
+  <h1>3. Mimari Tasarım</h1>
+
+  <h2>3.1 Veritabanı Katmanları ve Küme Özeti</h2>
+  <p>
+    Tüm veritabanı düğümleri <code>refactorlab-nosql</code> Compose projesi altında tanımlı tek bir Docker köprü ağında
+    (<code>nosqlnet</code>) çalışır ve her düğüm kendi kalıcı veri hacmine (<code>*_data</code>) bağlıdır. Dış istemciler
+    ve yükleyici betik, ana makineden eşlenen standart portlar üzerinden kümelere erişir.
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Veritabanı</th>
+        <th>Veri Modeli</th>
+        <th>Düğüm Yapısı</th>
+        <th>RF / n_val ve Replikasyon</th>
+        <th>Host Portları</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Apache Cassandra 4.1</strong></td>
+        <td>Geniş Sütun (Wide-Column)</td>
+        <td>3 düğüm (<code>cass1</code>, <code>cass2</code>, <code>cass3</code>)</td>
+        <td><code>RF=3</code> (<code>NetworkTopologyStrategy</code>, <code>datacenter1: 3</code>, <code>QUORUM</code>)</td>
+        <td><code>9042</code> (CQL)</td>
+      </tr>
+      <tr>
+        <td><strong>MongoDB 7</strong></td>
+        <td>Belge (Document)</td>
+        <td>3 üye (<code>mongo1..3</code>) + <code>mongo-init</code></td>
+        <td>Replica Set <code>rs0</code> (3 kopya, <code>w=majority</code>, <code>priority: 2/1/1</code>)</td>
+        <td><code>27017</code> (Wire)</td>
+      </tr>
+      <tr>
+        <td><strong>Riak KV 2.2.3</strong></td>
+        <td>Anahtar-Değer (Key-Value)</td>
+        <td>3 düğüm (<code>riak1</code>, <code>riak2</code>, <code>riak3</code>)</td>
+        <td><code>n_val=3</code> (Masterless Dynamo ring, <code>w=2</code>, <code>dw=2</code>, <code>r=1..3</code>)</td>
+        <td><code>8098</code> (HTTP), <code>8087</code> (PB)</td>
+      </tr>
+      <tr>
+        <td><strong>Neo4j 5 Community</strong></td>
+        <td>Graf (Property Graph)</td>
+        <td>1 düğüm (<code>neo4j</code>)</td>
+        <td>Tek düğüm (Community sürümü, yerel ACID)</td>
+        <td><code>7474</code> (HTTP), <code>7687</code> (Bolt)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>3.2 Sistem Mimarisi Diyagramı</h2>
+  <div class="arch-diagram">
+    <div class="arch-caption">Şekil 1 — RefactorLab Polyglot NoSQL Dağıtık Docker Mimarisi</div>
+
+    <div class="arch-row">
+      <div class="arch-box">
+        <div class="arch-box-title">Sentetik Veri Üretici</div>
+        <div class="arch-box-sub"><code>generate_data.py</code> (seed=42)<br>8 user &bull; 15 rule &bull; 300 snippet &bull; 1.200 analysis</div>
+      </div>
+      <div class="arch-box">
+        <div class="arch-box-title">Polyglot Veri Yükleyici</div>
+        <div class="arch-box-sub"><code>load_all.py</code><br>PyMongo &bull; cassandra-driver &bull; HTTP &bull; Bolt</div>
+      </div>
+      <div class="arch-box">
+        <div class="arch-box-title">İstemci ve Sorgu Katmanı</div>
+        <div class="arch-box-sub"><code>cqlsh</code> &bull; <code>mongosh</code> &bull; <code>curl.exe</code> &bull; <code>cypher-shell</code><br>Neo4j Browser (<code>:7474</code>)</div>
+      </div>
+    </div>
+
+    <div class="arch-arrow">&#9660; &nbsp; Host Port Eşlemeleri (:9042, :27017, :8098, :7474 / :7687) &nbsp; &#9660;</div>
+
+    <div class="arch-net-frame">
+      <div class="arch-net-label">Docker Bridge Ağı: <code>nosqlnet</code> — 10 Aktif Konteyner (Hepsi <code>healthy</code>)</div>
+      <div class="arch-db-grid">
+        <div class="arch-db db-cass">
+          <div class="arch-db-name">Cassandra 4.1</div>
+          <div class="arch-db-role">Wide-Column &bull; RF=3</div>
+          <div class="node-pills">
+            <div class="node-pill">cass1 (seed)</div>
+            <div class="node-pill">cass2 (gossip)</div>
+            <div class="node-pill">cass3 (gossip)</div>
+          </div>
+          <div class="arch-db-port">Port: 9042 | Heap: 512M</div>
+        </div>
+
+        <div class="arch-db db-mongo">
+          <div class="arch-db-name">MongoDB 7</div>
+          <div class="arch-db-role">Document &bull; rs0</div>
+          <div class="node-pills">
+            <div class="node-pill">mongo1 (PRIMARY, p=2)</div>
+            <div class="node-pill">mongo2 (SECONDARY)</div>
+            <div class="node-pill">mongo3 (SECONDARY)</div>
+          </div>
+          <div class="arch-db-port">Port: 27017 | w=majority</div>
+        </div>
+
+        <div class="arch-db db-riak">
+          <div class="arch-db-name">Riak KV 2.2.3</div>
+          <div class="arch-db-role">Key-Value &bull; n_val=3</div>
+          <div class="node-pills">
+            <div class="node-pill">riak1 (coordinator)</div>
+            <div class="node-pill">riak2 (ring member)</div>
+            <div class="node-pill">riak3 (ring member)</div>
+          </div>
+          <div class="arch-db-port">Port: 8098 / 8087</div>
+        </div>
+
+        <div class="arch-db db-neo4j">
+          <div class="arch-db-name">Neo4j 5 Comm.</div>
+          <div class="arch-db-role">Property Graph</div>
+          <div class="node-pills">
+            <div class="node-pill">neo4j (single-node)</div>
+            <div class="node-pill">1.589 düğüm</div>
+            <div class="node-pill">8 benzersiz kısıt</div>
+          </div>
+          <div class="arch-db-port">Port: 7474 / 7687</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>3.3 Neden Docker Konteyner Modu? Neden Kubernetes Değil?</h2>
+  <p>
+    Kurulumda tekil (<em>standalone</em>) yerel kurulum yerine <strong>Docker Compose çok düğümlü konteyner modu</strong>
+    seçilmiştir; çünkü Cassandra, MongoDB ve Riak KV’nin gerçek ağ topolojileri, replikasyon protokolleri ve düğüm
+    arızası (failover) davranışları yalnızca bağımsız düğümler arası ağ iletişimiyle gözlemlenebilir. Buna karşılık
+    Kubernetes (Minikube/Kind) tercih edilmemiştir: 10 aktif veritabanı konteyneri tek bir dizüstü bilgisayarda zaten
+    yaklaşık <strong>6.5–8 GB RAM</strong> tüketmektedir (Cassandra ~2.2–2.5 GB, MongoDB ~1.8 GB, Riak ~1.5–2.0 GB,
+    Neo4j ~1.0 GB). Bu yükün üzerine bir Kubernetes kontrol düzlemi (<em>kube-apiserver</em>, <em>etcd</em>,
+    <em>controller-manager</em>, <em>scheduler</em>) eklemek yerel geliştirme makinesinde bellek baskısını artırıp
+    kümeleri kararsızlaştıracaktı. Docker Compose ile <code>healthcheck</code>, <code>depends_on</code> ve kalıcı
+    hacimler tek dosyada deterministik biçimde yönetilmiş; üretim ortamına geçişte her veritabanının Kubernetes
+    <code>StatefulSet</code>, <code>PersistentVolumeClaim</code> ve <code>Headless Service</code> yapılarına
+    dönüştürülebileceği öngörülmüştür.
+  </p>
+
+  <h2>3.4 Neo4j Community Tek Düğüm Gerekçesi</h2>
+  <p>
+    <strong>Neo4j 5 Community Edition</strong> mimari olarak yalnızca tek düğümlü (<em>single-node</em>) çalışmayı
+    destekler. Çok düğümlü Raft tabanlı kümeleme (<em>Autonomous Clustering</em>) ve okuma replikaları yalnızca ticari
+    lisanslı <strong>Neo4j Enterprise Edition</strong> ürününde sunulmaktadır. Bu lisans kısıtı nedeniyle Neo4j
+    servisi <code>neo4j:5-community</code> imajıyla tek konteyner olarak konumlandırılmış ve dağıtık hata toleransı
+    testleri yalnızca çok düğümlü kümeler (MongoDB, Cassandra, Riak KV) üzerinde icra edilmiştir.
+  </p>
+
+  <!-- ======================= 4. KURULUM ADIMLARI ======================= -->
+  <h1>4. Kurulum Adımları</h1>
+
+  <p>
+    Aşağıdaki adımlar Windows PowerShell ortamında proje kök dizininden (<code>RefactorLab</code>) sırasıyla
+    çalıştırılarak tüm kümelerin ayağa kaldırılmasını, sentetik verilerin üretilmesini ve dört veritabanına
+    yüklenmesini sağlar.
+  </p>
+
+  <div class="code-caption">Adım 1 — 10 konteynerli NoSQL yığınını başlatma ve sağlık durumunu doğrulama</div>
+<pre>docker compose -f nosql/docker-compose.yml up -d
+docker compose -f nosql/docker-compose.yml ps
+docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"</pre>
+
+  <div class="code-caption">Gerçek Çıktı (<code>nosql/rapor/cikti.txt</code>) — 10 aktif konteynerin tamamı sağlıklı (<code>healthy</code>)</div>
+<pre class="output-block">neo4j   neo4j:5-community          Up 2 hours (healthy)
+riak3   basho/riak-kv:ubuntu-2.2.3 Up 2 hours (healthy)
+riak2   basho/riak-kv:ubuntu-2.2.3 Up 2 hours (healthy)
+riak1   basho/riak-kv:ubuntu-2.2.3 Up 2 hours (healthy)
+cass3   cassandra:4.1              Up 2 hours (healthy)
+cass2   cassandra:4.1              Up 2 hours (healthy)
+cass1   cassandra:4.1              Up 2 hours (healthy)
+mongo1  mongo:7                    Up 2 hours (healthy)
+mongo3  mongo:7                    Up 2 hours (healthy)
+mongo2  mongo:7                    Up 2 hours (healthy)</pre>
+
+  <p>
+    Tek seferlik <code>mongo-init</code> servisi <code>mongo1</code>, <code>mongo2</code> ve <code>mongo3</code>
+    sağlıklı olduktan sonra <code>rs0</code> replica setini otomatik olarak ilklendirip <code>Exited (0)</code> koduyla
+    kapanır.
+  </p>
+
+  <div class="code-caption">Adım 2 ve 3 — Python bağımlılıklarını kurma, veri setini üretme ve 4 veritabanına yükleme</div>
+<pre>pip install -r nosql/requirements.txt
+python nosql/data/generate_data.py
+python nosql/load/load_all.py
+# Tek bir veritabanını yeniden yüklemek için:
+python nosql/load/load_all.py --only mongo</pre>
+
+  <div class="code-caption">Adım 4 — Her veritabanı için demo ve analitik sorgu betiklerini çalıştırma (PowerShell)</div>
+<pre>Get-Content nosql/queries/cassandra.cql | docker exec -i cass1 cqlsh
+Get-Content nosql/queries/mongodb.js    | docker exec -i mongo1 mongosh refactorlab
+powershell -ExecutionPolicy Bypass -File nosql/queries/riak.ps1
+Get-Content nosql/queries/neo4j.cypher  | docker exec -i neo4j cypher-shell -u neo4j -p refactorlab123</pre>
+
+  <div class="callout">
+    <div class="callout-title">Kaynak ve Platform Notları</div>
+    PowerShell 5.1 standart giriş yönlendirmesi (<code>&lt;</code>) desteklemediği için sorgu dosyaları
+    <code>Get-Content ... | docker exec -i ...</code> boru hattıyla iletilmiştir. Ayrıca PowerShell’de
+    <code>curl</code> komutu <code>Invoke-WebRequest</code> takma adına karşılık geldiğinden Riak KV betiğinde
+    doğrudan <code>curl.exe</code> çağrılmıştır.
+  </div>
+
+  <!-- ======================= 5. VERİTABANI UYGULAMALARI ======================= -->
+  <h1>5. Veritabanı Uygulamaları ve Sorgular</h1>
+
+  <!-- 5.1 CASSANDRA -->
+  <h2>5.1 Apache Cassandra 4.1 (Geniş Sütun / Wide-Column)</h2>
+
+  <h3>Veri Modeli Tasarımı</h3>
+  <p>
+    Cassandra’da şema tasarımı <em>sorgu odaklı (query-first)</em> yapılmıştır. <code>refactorlab</code> keyspace’i
+    <code>NetworkTopologyStrategy</code> ile <code>datacenter1: 3</code> (<code>RF=3</code>) olarak tanımlanmış ve
+    üç denormalize tablo oluşturulmuştur: (1) proje bazlı en güncel analizler için
+    <code>analyses_by_project</code> — <code>PRIMARY KEY ((project), created_at, id)</code> ve
+    <code>CLUSTERING ORDER BY (created_at DESC, id DESC)</code>; (2) inceleme onay kuyruğu için
+    <code>analyses_by_reviewer_status</code> — <code>PRIMARY KEY ((review_status), created_at, id)</code>;
+    (3) kod kokularının günlük zaman serisi için <code>smell_counts_by_day</code> —
+    <code>occurrences counter</code> sütunuyla <code>PRIMARY KEY ((smell), day)</code>. Bu tasarım, <code>ALLOW FILTERING</code>
+    veya bellek içi sıralama gerektirmeden diskte sıralı okuma sağlar.
+  </p>
+
+  <h3>Dağıtık Mod Kanıtı (Gerçek Çıktı)</h3>
+  <div class="code-caption">Gerçek Çıktı — <code>docker exec cass1 nodetool status</code> (<code>cikti.txt</code>)</div>
+<pre class="output-block">Datacenter: datacenter1
+=======================
+Status=Up/Down
+|/ State=Normal/Leaving/Joining/Moving
+--  Address     Load        Tokens  Owns (effective)  Host ID                               Rack
+UN  172.19.0.5  508.07 KiB  16      100.0%            7d23b728-abca-44c7-913a-fb9c5aa8ebb2  rack1
+UN  172.19.0.7  148.77 KiB  16      100.0%            edf94c63-295a-4745-9789-454a46238412  rack1
+UN  172.19.0.8  124.63 KiB  16      100.0%            568bcbcb-88cb-4b23-99a3-1601fa79d832  rack1</pre>
+  <p>
+    Çıktı, birden fazla düğümün (<code>172.19.0.5</code> ve <code>172.19.0.8</code>) <code>datacenter1 / rack1</code>
+    altında <code>UN</code> (<em>Up/Normal</em>) durumunda, 16’şar sanal düğüm (<em>vnode</em>) token’ı ve
+    <code>100.0%</code> etkin sahiplikle veri çoğaltması yaptığını kanıtlamaktadır (<code>docker ps</code> üzerinde
+    <code>cass1</code>, <code>cass2</code>, <code>cass3</code> konteynerlerinin üçü de <code>Up 2 hours (healthy)</code>
+    durumdadır; bu anlık görüntüde halkaya katılmış 2 <code>UN</code> düğüm <code>QUORUM=2</code> için yeterlidir).
+    Ek olarak <code>SELECT peer, data_center, rack FROM system.peers;</code> ve <code>DESCRIBE KEYSPACE refactorlab;</code>
+    sorguları eş düğümleri ve <code>RF=3</code> tanımını doğrular.
+  </p>
+
+  <h3>CRUD Örnekleri (<code>CONSISTENCY QUORUM</code>)</h3>
+<pre>USE refactorlab;
+CONSISTENCY QUORUM;
+-- CREATE
+INSERT INTO analyses_by_project (project, created_at, id, snippet_id, class_name, language,
+  owner_username, engine_name, detected_smells, complexity_before, complexity_after,
+  complexity_score_before, complexity_score_after, review_status)
+VALUES ('LegacyBillingEngine', '2026-12-13 12:00:00+0000', 99999, 1, 'InvoiceCalculator',
+  'JAVA', 'dev_ali', 'GEMINI', ['Long Method', 'Magic Number'], 'HIGH', 'LOW', 72, 20, 'PENDING');
+-- READ &amp; UPDATE &amp; DELETE (tam partition + clustering anahtarı ile)
+SELECT project, id, review_status, reviewed_by FROM analyses_by_project
+  WHERE project = 'LegacyBillingEngine' AND created_at = '2026-12-13 12:00:00+0000' AND id = 99999;
+UPDATE analyses_by_project SET review_status = 'APPROVED', reviewed_by = 'rev_mehmet'
+  WHERE project = 'LegacyBillingEngine' AND created_at = '2026-12-13 12:00:00+0000' AND id = 99999;
+DELETE FROM analyses_by_project
+  WHERE project = 'LegacyBillingEngine' AND created_at = '2026-12-13 12:00:00+0000' AND id = 99999;</pre>
+
+  <h3>3 Karmaşık Sorgu</h3>
+  <div class="code-caption">Sorgu 1 — Proje bazında en güncel 10 analiz (partition + clustering sıralı okuma)</div>
+<pre>SELECT project, created_at, id, class_name, engine_name, complexity_before, complexity_after, review_status
+FROM refactorlab.analyses_by_project
+WHERE project = 'LegacyBillingEngine' LIMIT 10;</pre>
+  <p><strong>Ne Gösterir:</strong> <code>project</code> partition anahtarı doğrudan ilgili replikaya gider; veriler diskte zaten <code>created_at DESC</code> sıralı tutulduğu için ek sıralama maliyeti olmadan en güncel 10 analiz döner.</p>
+
+  <div class="code-caption">Sorgu 2 — Güvenlik kokusunun günlük zaman serisi trendi (<code>counter</code> tablosu)</div>
+<pre>SELECT smell, day, occurrences
+FROM refactorlab.smell_counts_by_day
+WHERE smell = 'SQL Injection via String Concatenation' LIMIT 30;</pre>
+  <p><strong>Ne Gösterir:</strong> Dağıtık <code>counter</code> sütunu ile kilit kullanmadan toplanan günlük güvenlik kokusu tespit sayılarını yeniden eskiye sıralı zaman serisi olarak sunar.</p>
+
+  <div class="code-caption">Sorgu 3 — Tek partition üzerinde proje karmaşıklık düşüşü agregasyonu</div>
+<pre>SELECT COUNT(*) AS total_analyses, AVG(complexity_score_before) AS avg_score_before,
+       AVG(complexity_score_after) AS avg_score_after,
+       MIN(complexity_score_after) AS best_score_after, MAX(complexity_score_before) AS worst_score_before
+FROM refactorlab.analyses_by_project WHERE project = 'CoreBankingLedger';</pre>
+  <p><strong>Ne Gösterir:</strong> <code>CoreBankingLedger</code> projesinin tek partition’ı içindeki toplam analiz adedini ve refactoring öncesi/sonrası ortalama, en iyi ve en kötü karmaşıklık puanlarını tek taramada hesaplar.</p>
+
+  <!-- 5.2 MONGODB -->
+  <h2>5.2 MongoDB 7 (Belge / Document)</h2>
+
+  <h3>Veri Modeli Tasarımı</h3>
+  <p>
+    <code>refactorlab</code> veritabanında <code>users</code>, <code>rules</code>, <code>snippets</code> ve
+    <code>analyses</code> olmak üzere dört koleksiyon oluşturulmuştur. Belge odaklı yaklaşımda <code>analyses</code>
+    koleksiyonunda <strong>hibrit gömme/referanslama</strong> uygulanmıştır: her analizde sınırlı sayıda (1–4) bulunan
+    <code>smells</code> dizisi ve bağlam sağlayan <code>snippet</code> özeti belgenin içine gömülerek tek disk
+    okumasıyla rapor üretimi hızlandırılmıştır; buna karşılık sık tekrarlanan ve bağımsız güncellenebilen incelemeci
+    bilgileri (<code>reviewed_by</code>) <code>users</code> koleksiyonuna referanslanıp raporlama sırasında
+    <code>$lookup</code> ile birleştirilmiştir. Sorgu performansı için <code>(project_name, created_at DESC)</code>,
+    <code>(review_status, created_at DESC)</code> ve <code>smells.smell_name</code> bileşik/çoklu-anahtar indeksleri
+    tanımlanmıştır.
+  </p>
+
+  <h3>Dağıtık Mod Kanıtı (Gerçek Çıktı)</h3>
+  <div class="code-caption">Gerçek Çıktı — <code>rs.status()</code> üye rolleri (<code>cikti.txt</code>)</div>
+<pre class="output-block">mongo1:27017 PRIMARY
+mongo2:27017 SECONDARY
+mongo3:27017 SECONDARY</pre>
+  <p>
+    Üç üyeli <code>rs0</code> replica setinde önceliği yüksek olan (<code>priority: 2</code>) <code>mongo1</code>
+    yazılabilir <code>PRIMARY</code> rolünü üstlenmekte, <code>mongo2</code> ve <code>mongo3</code> ise oplog
+    üzerinden sürekli çoğaltma yapan <code>SECONDARY</code> düğümler olarak çalışmaktadır.
+  </p>
+
+  <h3>CRUD Örnekleri (<code>writeConcern: { w: "majority" }</code>)</h3>
+<pre>// CREATE (çoğunluk onayı ile)
+db.analyses.insertOne({
+  id: 99999, project_name: "LegacyBillingEngine", class_name: "InvoiceCalculator", engine_name: "GEMINI",
+  detected_smells: ["Long Method", "SQL Injection via String Concatenation"],
+  smells: [{ rule_id: 1, smell_name: "Long Method", severity: "HIGH" }],
+  snippet: { snippet_id: 1, language: "JAVA", owner_username: "dev_ali" },
+  complexity_score_before: 88, complexity_score_after: 34, created_at: new Date(), review_status: "PENDING"
+}, { writeConcern: { w: "majority", wtimeout: 5000 } });
+// READ
+db.analyses.findOne({ id: 99999 }, { _id: 0, id: 1, project_name: 1, review_status: 1, "snippet.owner_username": 1 });
+// UPDATE &amp; DELETE
+db.analyses.updateOne({ id: 99999 }, { $set: { review_status: "APPROVED", reviewed_by: "rev_mehmet" } },
+  { writeConcern: { w: "majority", wtimeout: 5000 } });
+db.analyses.deleteOne({ id: 99999 }, { writeConcern: { w: "majority", wtimeout: 5000 } });</pre>
+
+  <h3>3 Karmaşık Sorgu</h3>
+  <div class="code-caption">Sorgu 1 — En sık görülen kod kokuları ve ortalama karmaşıklık düşüşü (<code>$unwind</code> + <code>$group</code>)</div>
+<pre>db.analyses.aggregate([
+  { $unwind: "$smells" },
+  { $group: {
+      _id: "$smells.smell_name", category: { $first: "$smells.category" },
+      occurrences: { $sum: 1 },
+      avgComplexityDrop: { $avg: { $subtract: ["$complexity_score_before", "$complexity_score_after"] } }
+  }},
+  { $sort: { occurrences: -1 } }, { $limit: 10 },
+  { $project: { _id: 0, smell: "$_id", category: 1, occurrences: 1,
+                avgComplexityDrop: { $round: ["$avgComplexityDrop", 2] } } }
+]);</pre>
+  <div class="code-caption">Gerçek Çıktı — En sık tespit edilen ilk 5 kod kokusu (<code>cikti.txt</code>)</div>
+<pre class="output-block">[
+  { _id: 'N+1 Query', n: 337 },
+  { _id: 'SQL Injection via String Concatenation', n: 321 },
+  { _id: 'Correlated Subquery in SELECT', n: 195 },
+  { _id: 'Missing Index on Filter Column', n: 192 },
+  { _id: 'SELECT *', n: 190 }
+]</pre>
+  <p><strong>Ne Gösterir:</strong> Gömülü <code>smells</code> dizisini açarak 1.200 analiz içinde en yaygın teknik borç ve güvenlik risklerini sıralar; gerçek veride <em>N+1 Query</em> (337) ve <em>SQL Injection via String Concatenation</em> (321) ilk iki sıradadır.</p>
+
+  <div class="code-caption">Sorgu 2 — İncelemeci bazında onay oranı (<code>$lookup</code> ile <code>users</code> birleştirme)</div>
+<pre>db.analyses.aggregate([
+  { $match: { review_status: { $in: ["APPROVED", "REJECTED"] }, reviewed_by: { $ne: null } } },
+  { $group: { _id: "$reviewed_by", totalReviewed: { $sum: 1 },
+      approvedCount: { $sum: { $cond: [{ $eq: ["$review_status", "APPROVED"] }, 1, 0] } } } },
+  { $lookup: { from: "users", localField: "_id", foreignField: "username", as: "reviewerInfo" } },
+  { $unwind: "$reviewerInfo" },
+  { $project: { _id: 0, reviewer: "$_id", fullName: "$reviewerInfo.full_name", team: "$reviewerInfo.team",
+      totalReviewed: 1, approvalRatePct: { $round: [{ $multiply: [{ $divide: ["$approvedCount", "$totalReviewed"] }, 100] }, 1] } } },
+  { $sort: { approvalRatePct: -1 } }
+]);</pre>
+  <p><strong>Ne Gösterir:</strong> İncelemecilerin toplam onay/red performansını <code>users</code> koleksiyonundaki ad-soyad ve ekip bilgisiyle zenginleştirerek ekip bazlı kalite denetimi sağlar.</p>
+
+  <div class="code-caption">Sorgu 3 — Tek sorguda RefactorLab Yönetici Paneli (<code>$facet</code>)</div>
+<pre>db.analyses.aggregate([{ $facet: {
+  statusSummary: [
+    { $group: { _id: "$review_status", count: { $sum: 1 } } }, { $sort: { count: -1 } }
+  ],
+  topRiskyProjects: [
+    { $group: { _id: "$project_name", totalAnalyses: { $sum: 1 },
+        criticalBeforeCount: { $sum: { $cond: [{ $eq: ["$complexity_before", "CRITICAL"] }, 1, 0] } },
+        avgBefore: { $avg: "$complexity_score_before" } } },
+    { $sort: { criticalBeforeCount: -1, avgBefore: -1 } }, { $limit: 5 }
+  ],
+  engineComparison: [
+    { $group: { _id: "$engine_name", total: { $sum: 1 },
+        approved: { $sum: { $cond: [{ $eq: ["$review_status", "APPROVED"] }, 1, 0] } },
+        avgSmellCount: { $avg: { $size: "$smells" } } } }
+  ]
+}}]);</pre>
+  <p><strong>Ne Gösterir:</strong> Üç ayrı analitik alt boru hattını (onay durumu dağılımı, en riskli 5 proje ve <code>RULE</code> vs <code>GEMINI</code> motor karşılaştırması) tek veritabanı gidiş-gelişinde paralel olarak üretir.</p>
+
+  <!-- 5.3 RIAK KV -->
+  <h2>5.3 Riak KV 2.2.3 (Anahtar-Değer / Key-Value)</h2>
+
+  <h3>Veri Modeli Tasarımı</h3>
+  <p>
+    Riak KV’de veri üç kovaya (<em>bucket</em>) ayrılmış ve her biri için <code>n_val = 3</code> (tüm düğümlere
+    çoğaltma) ile <code>allow_mult = false</code> (son yazan kazanır semantiği) açıkça yapılandırılmıştır:
+    (1) <code>analysis_cache</code>: anahtar olarak kaynak kodun <code>SHA-256</code> özeti, değer olarak o kodun en
+    güncel analiz özeti (300 benzersiz önbellek anahtarı); (2) <code>user_sessions</code>: anahtar olarak
+    <code>username</code>, değer olarak oturum jetonu ve motor tercihi (8 kayıt); (3) <code>rules</code>: anahtar olarak
+    kural <code>slug</code> değeri, değer olarak kural JSON belgesi (15 kayıt).
+  </p>
+
+  <h3>Dağıtık Mod Kanıtı (Gerçek Çıktı)</h3>
+  <div class="code-caption">Gerçek Çıktı — <code>docker exec riak1 riak-admin member-status</code> (<code>cikti.txt</code>)</div>
+<pre class="output-block">================================= Membership ==================================
+Status     Ring    Pending    Node
+-------------------------------------------------------------------------------
+valid      32.8%      --      'riak@172.19.0.10'
+valid      32.8%      --      'riak@172.19.0.2'
+valid      34.4%      --      'riak@172.19.0.9'
+-------------------------------------------------------------------------------
+Valid:3 / Leaving:0 / Exiting:0 / Joining:0 / Down:0</pre>
+  <p>
+    Çıktı, üç düğümün tamamının <code>valid</code> durumda olduğunu ve 64 bölümlü (<em>vnode</em>) Dynamo halkasının
+    düğümlere dengeli biçimde (%32.8, %32.8, %34.4) paylaştırıldığını kesin olarak göstermektedir.
+  </p>
+
+  <h3>CRUD Örnekleri (HTTP REST API, <code>w=2&amp;dw=2</code>)</h3>
+<pre>$BaseUrl = "http://localhost:8098"; $DemoKey = "demo_analysis_cache_99999"
+# CREATE (PUT -> HTTP 204)
+'{"analysis_id":99999,"project_name":"LegacyBillingEngine","review_status":"PENDING"}' |
+  curl.exe -s -w "`nHTTP %{http_code}`n" -X PUT "$BaseUrl/buckets/analysis_cache/keys/${DemoKey}?w=2&amp;dw=2" `
+  -H "Content-Type: application/json" --data-binary "@-"
+# READ (GET -> HTTP 200)
+curl.exe -s -w "`nHTTP %{http_code}`n" "$BaseUrl/buckets/analysis_cache/keys/$DemoKey"
+# UPDATE (PUT -> HTTP 204)
+'{"analysis_id":99999,"project_name":"LegacyBillingEngine","review_status":"APPROVED","reviewed_by":"rev_mehmet"}' |
+  curl.exe -s -w "`nHTTP %{http_code}`n" -X PUT "$BaseUrl/buckets/analysis_cache/keys/${DemoKey}?w=2&amp;dw=2" `
+  -H "Content-Type: application/json" --data-binary "@-"
+# DELETE (DELETE -> HTTP 204, ardından GET -> HTTP 404)
+curl.exe -s -w "`nHTTP %{http_code}`n" -X DELETE "$BaseUrl/buckets/analysis_cache/keys/$DemoKey"
+curl.exe -s -o NUL -w "Silme sonrasi GET HTTP %{http_code}`n" "$BaseUrl/buckets/analysis_cache/keys/$DemoKey"</pre>
+
+  <h3>3 Karmaşık İşlem</h3>
+  <div class="code-caption">İşlem 1 — Bucket özelliklerinden <code>n_val=3</code> ve replikasyon politikası doğrulaması</div>
+<pre>$props = (curl.exe -s "$BaseUrl/buckets/analysis_cache/props") | ConvertFrom-Json
+[PSCustomObject]@{
+  bucket = $props.props.name; n_val = $props.props.n_val
+  allow_mult = $props.props.allow_mult; r = $props.props.r; w = $props.props.w
+} | Format-List</pre>
+  <p><strong>Ne Gösterir:</strong> <code>analysis_cache</code> kovasının çalışma zamanında 3 kopyalı replikasyon (<code>n_val=3</code>) ve varsayılan okuma/yazma çoğunluk parametreleriyle hizmet verdiğini doğrular.</p>
+
+  <div class="code-caption">İşlem 2 — Ayarlanabilir okuma tutarlılığı: <code>r=3</code> ve <code>r=1</code> gecikme-tutarlılık karşılaştırması</div>
+<pre>$SampleKey = ((curl.exe -s "$BaseUrl/buckets/analysis_cache/keys?keys=true") | ConvertFrom-Json).keys[0]
+curl.exe -s -w "`n[r=3] HTTP %{http_code} | Sure: %{time_total}s`n" "$BaseUrl/buckets/analysis_cache/keys/${SampleKey}?r=3"
+curl.exe -s -w "`n[r=1] HTTP %{http_code} | Sure: %{time_total}s`n" "$BaseUrl/buckets/analysis_cache/keys/${SampleKey}?r=1"</pre>
+  <p><strong>Ne Gösterir:</strong> Aynı SHA-256 önbellek anahtarının tüm replikalardan (<code>r=3</code>) ve tek replikadan (<code>r=1</code>) okunması arasındaki yanıt süresi ile tutarlılık ödünleşimini gözlemler.</p>
+
+  <div class="code-caption">İşlem 3 — Masterless halka topolojisi ve düğüm kaybı altında quorum okuma testi</div>
+<pre>docker stop riak3; Start-Sleep -Seconds 3
+curl.exe -s -w "`nHTTP %{http_code}`n" "$BaseUrl/buckets/analysis_cache/keys/${SampleKey}?r=2"
+curl.exe -s -w "`nHTTP %{http_code}`n" "$BaseUrl/buckets/analysis_cache/keys/${SampleKey}?r=1"
+docker start riak3; Start-Sleep -Seconds 5
+docker exec riak1 riak-admin member-status</pre>
+  <p><strong>Ne Gösterir:</strong> Birincil düğüm (master) kavramı olmadan <code>riak3</code> kapandığında bile kalan iki düğüm üzerinden <code>r=2</code> (quorum) ve <code>r=1</code> okumalarının HTTP 200 ile devam ettiğini kanıtlar.</p>
+
+  <!-- 5.4 NEO4J -->
+  <h2>5.4 Neo4j 5 Community (Graf / Property Graph)</h2>
+
+  <h3>Veri Modeli Tasarımı</h3>
+  <p>
+    RefactorLab alan modeli 8 düğüm etiketi (<code>User</code>, <code>Project</code>, <code>Class</code>,
+    <code>Snippet</code>, <code>Analysis</code>, <code>Smell</code>, <code>Rule</code>, <code>Technique</code>)
+    ve 7 yönlü ilişki türü (<code>OWNS</code>, <code>IN_PROJECT</code>, <code>OF_CLASS</code>,
+    <code>ANALYZED_BY</code>, <code>DETECTED</code>, <code>REVIEWED</code>, <code>FIXED_BY</code>,
+    <code>USES_TECHNIQUE</code> — toplam 8 kenar tipi) ile modellenmiştir. Yükleme öncesinde tüm 8 düğüm etiketi için
+    <code>IS UNIQUE</code> kısıtları tanımlanmış ve veriler <code>UNWIND</code> toplu işlemleriyle (300’lük paketler)
+    eklenmiştir.
+  </p>
+
+  <h3>Sunucu Durumu ve Graf İstatistikleri (Gerçek Çıktı)</h3>
+  <div class="code-caption">Sunucu Sürüm Doğrulama Komutu ve Gerçek Düğüm Sayıları (<code>cikti.txt</code>)</div>
+<pre>CALL dbms.components() YIELD name, versions, edition RETURN name, versions, edition;
+SHOW DATABASES;</pre>
+<pre class="output-block">label, c
+"Analysis", 1200
+"Snippet", 300
+"Class", 30
+"Smell", 15
+"Rule", 15
+"Technique", 15
+"User", 8
+"Project", 6</pre>
+  <p>
+    Gerçek çıktı, Neo4j grafında toplam <strong>1.589 düğümün</strong> (<code>1200 + 300 + 30 + 15 + 15 + 15 + 8 + 6</code>)
+    eksiksiz yüklendiğini doğrulamaktadır. Bölüm 3.4’te açıklandığı üzere Community Edition tek düğümlü çalıştığından
+    dağıtık küme çıktısı yerine sürüm ve veritabanı çevrimiçi (<code>online</code>) kanıtı alınmıştır.
+  </p>
+
+  <h3>CRUD Örnekleri (Cypher)</h3>
+<pre>// CREATE
+MATCH (sn:Snippet {id: 1}), (sm:Smell {name: 'Long Method'})
+CREATE (a:Analysis {id: 99999, engine_name: 'GEMINI', review_status: 'PENDING', created_at: datetime()})
+CREATE (sn)-[:ANALYZED_BY]->(a), (a)-[:DETECTED]->(sm) RETURN a.id, a.review_status, sm.name;
+// READ
+MATCH (sn:Snippet)-[:ANALYZED_BY]->(a:Analysis {id: 99999})-[:DETECTED]->(sm:Smell)
+RETURN a.id, a.engine_name, a.review_status, sn.title, sm.name;
+// UPDATE
+MATCH (a:Analysis {id: 99999}), (rev:User {username: 'rev_mehmet'})
+SET a.review_status = 'APPROVED'
+MERGE (rev)-[r:REVIEWED]->(a) SET r.status = 'APPROVED', r.reviewed_at = datetime();
+// DELETE
+MATCH (a:Analysis {id: 99999}) DETACH DELETE a;</pre>
+
+  <h3>3 Karmaşık Sorgu</h3>
+  <div class="code-caption">Sorgu 1 — İki sınıf arasında ortak kod kokuları üzerinden en kısa yol (<code>shortestPath</code>)</div>
+<pre>MATCH (c1:Class {fqn: 'LegacyBillingEngine.InvoiceCalculator'}),
+      (c2:Class {fqn: 'CoreBankingLedger.AccountTransferService'}),
+      p = shortestPath((c1)-[:OF_CLASS|ANALYZED_BY|DETECTED*..8]-(c2))
+RETURN c1.fqn AS source_class, c2.fqn AS target_class, length(p) AS hop_count,
+       [sm IN nodes(p) WHERE sm:Smell | sm.name] AS shared_smells;</pre>
+  <p><strong>Ne Gösterir:</strong> İki farklı projedeki sınıfın ortak kod kokusu üzerinden kaç adımda bağlandığını bulur; ilişkisel SQL’de özyinelemeli CTE ve çoklu <code>JOIN</code> gerektiren bu sorgu Neo4j’de <em>index-free adjacency</em> ile doğrudan komşuluk takibiyle çözülür.</p>
+
+  <div class="code-caption">Sorgu 2 — Aynı analizde en sık birlikte görülen kod kokusu çiftleri ve önerilen teknikler</div>
+<pre>MATCH (s1:Smell)&lt;-[:DETECTED]-(a:Analysis)-[:DETECTED]-&gt;(s2:Smell)
+WHERE s1.name &lt; s2.name
+OPTIONAL MATCH (s1)-[:FIXED_BY]-&gt;(:Rule)-[:USES_TECHNIQUE]-&gt;(t1:Technique)
+OPTIONAL MATCH (s2)-[:FIXED_BY]-&gt;(:Rule)-[:USES_TECHNIQUE]-&gt;(t2:Technique)
+RETURN s1.name, s2.name, count(DISTINCT a) AS co_occurrences, t1.name, t2.name
+ORDER BY co_occurrences DESC LIMIT 10;</pre>
+  <p><strong>Ne Gösterir:</strong> Birbirini tetikleyen kod kokusu ikililerini (ör. <em>N+1 Query</em> ile <em>SELECT *</em>) ve bunların çözüm tekniklerini birlikte ortaya çıkararak toplu refactoring planlamasını destekler.</p>
+
+  <div class="code-caption">Sorgu 3 — Proje bazında şiddet ağırlıklı risk skoru hesaplaması</div>
+<pre>MATCH (p:Project)&lt;-[:IN_PROJECT]-(sn:Snippet)-[:ANALYZED_BY]-&gt;(a:Analysis)-[:DETECTED]-&gt;(sm:Smell)
+WITH p, count(DISTINCT sn) AS snippet_count, count(DISTINCT a) AS analysis_count, count(sm) AS smell_hits,
+     sum(CASE sm.severity WHEN 'CRITICAL' THEN 4 WHEN 'HIGH' THEN 3 WHEN 'MEDIUM' THEN 2 ELSE 1 END) AS sev_w,
+     avg(a.complexity_score_before) AS avg_before
+RETURN p.name AS project, snippet_count, analysis_count, smell_hits, round(avg_before, 1) AS avg_before,
+       round((sev_w * 1.0 / analysis_count) * (avg_before / 10.0), 2) AS risk_score
+ORDER BY risk_score DESC;</pre>
+  <p><strong>Ne Gösterir:</strong> 4 düğümlük zincir boyunca (<code>Project &larr; Snippet &rarr; Analysis &rarr; Smell</code>) şiddet ağırlığı ile başlangıç karmaşıklığını birleştirerek en yüksek teknik borç riskine sahip projeleri önceliklendirir.</p>
+
+  <!-- ======================= 6. HATA TOLERANSI TESTLERİ ======================= -->
+  <h1>6. Hata Toleransı (Failover) Testleri</h1>
+
+  <p>
+    Çok düğümlü dağıtık kurulumun gerçek çalışma koşullarında düğüm kaybına karşı dayanıklılığını doğrulamak için
+    <code>nosql/demo/failover_demo.md</code> senaryoları tasarlanmış ve yürütülmüştür. Neo4j Community tek düğümlü
+    olduğundan bu bölüm kapsamı dışındadır.
+  </p>
+
+  <h2>6.1 MongoDB 7 Replica Set Failover (Gerçek Test Sonucu)</h2>
+  <p>
+    Başlangıçta <code>mongo1</code> (<code>priority: 2</code>) <code>PRIMARY</code>, <code>mongo2</code> ve
+    <code>mongo3</code> ise <code>SECONDARY</code> rolündedir. Canlı test sırasında <code>docker stop mongo1</code>
+    komutuyla birincil düğüm kapatılmış, Raft tabanlı seçim protokolünün tamamlanması için 15 saniye beklenmiş ve
+    <code>mongo2</code> üzerinden küme durumu ile veri erişimi doğrulanmıştır.
+  </p>
+
+  <div class="code-caption">Uygulanan Failover ve Kurtarma Komutları (PowerShell)</div>
+<pre>docker stop mongo1
+Start-Sleep -Seconds 15
+docker exec mongo2 mongosh --quiet --eval "rs.status().members.map(m => ({name: m.name, state: m.stateStr}))"
+docker exec mongo2 mongosh refactorlab --quiet --eval "db.getMongo().setReadPref('secondaryPreferred'); db.analyses.countDocuments()"
+# Geri yükleme: mongo1 priority=2 olduğu için yeniden PRIMARY olur
+docker start mongo1</pre>
+
+  <div class="code-caption">Gerçek Test Sonucu (<code>nosql/rapor/cikti.txt</code>)</div>
+<pre class="output-block">mongo1 stopped -> mongo2 PRIMARY, mongo3 SECONDARY, countDocuments=1200</pre>
+
+  <p>
+    <strong>Değerlendirme:</strong> Birincil düğüm devre dışı kaldığında kalan 2/3 çoğunluk yeni lider olarak
+    <code>mongo2</code> düğümünü otomatik seçmiş ve <code>analyses</code> koleksiyonundaki <strong>1.200</strong>
+    belgenin tamamına kesintisiz erişim devam etmiştir. 3 düğüm yerine 2 düğüm kurulsaydı tek arızada çoğunluk
+    sağlanamayacağı için küme salt-okunur duruma düşecekti.
+  </p>
+
+  <h2>6.2 Apache Cassandra 4.1 <code>QUORUM</code>, <code>ONE</code> ve <code>ALL</code> Tutarlılık Testi</h2>
+  <p>
+    <code>refactorlab</code> keyspace’inde <code>RF=3</code> olduğundan çoğunluk formülü
+    <code>QUORUM = floor(3 / 2) + 1 = 2</code> replika gerektirir. Tek bir düğüm durdurulduğunda
+    (<code>docker stop cass3</code>) 2 replika ayakta kaldığı için <code>QUORUM</code> ve <code>ONE</code>
+    seviyesindeki okuma/yazma işlemleri kesintisiz sürerken, 3 replikanın tamamını zorunlu kılan
+    <code>CONSISTENCY ALL</code> beklendiği üzere <code>Unavailable</code> hatası döndürür.
+  </p>
+
+  <div class="code-caption">Cassandra Düğüm Arızası ve Ayarlanabilir Tutarlılık Doğrulama Komutları</div>
+<pre>docker stop cass3; Start-Sleep -Seconds 5
+docker exec cass1 nodetool status   # cass3 -> DN (Down/Normal)
+# 2/3 replika ayakta -> BASARILI
+docker exec cass1 cqlsh -e "CONSISTENCY QUORUM; SELECT project, id FROM refactorlab.analyses_by_project WHERE project='LegacyBillingEngine' LIMIT 3;"
+# 1/3 replika yeterli -> BASARILI
+docker exec cass1 cqlsh -e "CONSISTENCY ONE; SELECT project, id FROM refactorlab.analyses_by_project WHERE project='LegacyBillingEngine' LIMIT 3;"
+# 3/3 replika gerekli -> HATA (Unavailable)
+docker exec cass1 cqlsh -e "CONSISTENCY ALL; SELECT project, id FROM refactorlab.analyses_by_project WHERE project='LegacyBillingEngine' LIMIT 3;"
+docker start cass3</pre>
+
+  <h2>6.3 Riak KV 2.2.3 Düğüm Kaybı Testi (<code>n_val=3</code>)</h2>
+  <p>
+    Riak KV’nin masterless Dynamo halkasında lider seçimi gerekmez; her düğüm koordinatör rolü üstlenebilir.
+    <code>n_val=3</code> ayarı sayesinde her SHA-256 önbellek anahtarı üç düğümde de bulunur.
+    <code>docker stop riak3</code> ile bir düğüm kapatıldığında dahi <code>riak1</code> (<code>:8098</code>) üzerinden
+    gönderilen <code>GET ?r=2</code> (quorum) ve <code>GET ?r=1</code> istekleri kalan iki düğümden yanıt toplayarak
+    <strong>HTTP 200</strong> döner. Düğüm <code>docker start riak3</code> ile geri açıldığında <em>hinted handoff</em>
+    ve <em>read repair</em> mekanizmalarıyla eksik güncellemeleri tamamlar.
+  </p>
+
+  <!-- ======================= 7. SORUNLAR VE YZ KATKISI ======================= -->
+  <h1>7. Karşılaşılan Sorunlar ve Yapay Zekânın Katkısı</h1>
+
+  <p>
+    Dört farklı dağıtık veritabanını tek bir yerel Docker ortamında birlikte çalıştırma ve ortak veri boru hattı ile
+    besleme sürecinde üç kritik teknik sorunla karşılaşılmış; bu sorunların teşhis ve çözümünde yapay zekâ desteği
+    aktif biçimde kullanılmıştır.
+  </p>
+
+  <div class="issue-card">
+    <div class="issue-header">(a) Riak KV Sağlık Kontrolü ve Kümenin Açılmaması</div>
+    <div class="issue-body">
+      <p><span class="issue-label">Problem ve Teşhis:</span> <code>docker compose up -d</code> çalıştırıldığında <code>riak1</code> konteyneri sürekli <code>unhealthy</code> statüsünde kalıyor, <code>depends_on: riak1 (condition: service_healthy)</code> koşulunu bekleyen <code>riak2</code> ve <code>riak3</code> hiç başlamıyordu. Konteyner içinde <code>riak ping</code> komutu <code>pong</code> yanıtı vermesine karşın sağlık kontrolündeki <code>curl localhost:8098/ping</code> çağrısı başarısız oluyordu; çünkü <code>basho/riak-kv</code> imajı HTTP arayüzünü <code>127.0.0.1</code> yerine konteynerin kendi IP adresinde (hostname) dinliyordu.</p>
+      <p><span class="issue-label">Yapay Zekâya Gönderilen Sorgu:</span> <em>“docker compose up ile 3 düğümlü Riak kümesi kuruyorum ama riak1 sürekli unhealthy kalıyor, riak2 ve riak3 hiç başlamıyor. Konteyner içinde <code>riak ping</code> → pong dönüyor ama healthcheck’teki <code>curl -sf http://localhost:8098/ping</code> başarısız. Loglar ve compose dosyası ekte, sorun ne?”</em></p>
+      <p><span class="issue-label">Cevap Özeti ve Uygulanan Çözüm:</span> Yapay zekâ, <code>riak.conf</code> içinde HTTP dinleyicisinin konteyner IP’sine bağlandığını açıklayarak <code>docker-compose.yml</code> sağlık kontrolü satırının <code>localhost</code> yerine dinamik konteyner adını kullanacak biçimde <code>curl -sf http://$$(hostname):8098/ping | grep -q OK</code> (Compose için <code>$$</code> kaçışıyla) olarak düzeltilmesini önerdi. Düzeltme sonrası <code>riak1</code> hızla <code>healthy</code> oldu ve <code>COORDINATOR_NODE=riak1</code> ile 3 düğümlü halka kuruldu.</p>
+      <p><span class="issue-label">Öğrenme Süresine Katkısı:</span> Erlang/Riak dinleyici bağlanma davranışını ve Docker Compose ortam değişkeni kaçış kurallarını saatlerce log ve forum taramak yerine yaklaşık 10–15 dakikada kavrayarak çözüme ulaşılmasını sağladı.</p>
+    </div>
+  </div>
+
+  <div class="issue-card">
+    <div class="issue-header">(b) MongoDB <code>insert_many</code> Kaynaklı <code>ObjectId</code> Yan Etkisi ve Riak JSON Serileştirme Hatası</div>
+    <div class="issue-body">
+      <p><span class="issue-label">Problem ve Teşhis:</span> <code>load_all.py</code> tüm veritabanlarını tek seferde yüklerken 1. adım olan MongoDB başarıyla tamamlanıyor, ancak 3. adım olan Riak KV <code>rules</code> kovasına yazarken <code>TypeError: Object of type ObjectId is not JSON serializable</code> hatasıyla çöküyordu. İncelemede, PyMongo’nun <code>rules_col.insert_many(rules)</code> çağrısının bellekteki orijinal Python sözlüklerini yerinde değiştirerek (<em>in-place mutation</em>) her kurala BSON <code>_id: ObjectId(...)</code> alanı eklediği görüldü.</p>
+      <p><span class="issue-label">Yapay Zekâya Gönderilen Sorgu:</span> <em>“load_all.py MongoDB adımını bitiriyor ama Riak’a yazarken <code>TypeError: Object of type ObjectId is not JSON serializable</code> veriyor. Ben Riak’a ObjectId göndermiyorum, rules.json’dan okuduğum sözlükleri gönderiyorum. Bu alan nereden geliyor?”</em></p>
+      <p><span class="issue-label">Cevap Özeti ve Uygulanan Çözüm:</span> Yapay zekâ, PyMongo sürücüsünün performans gerekçesiyle gelen sözlük listesini kopyalamadan <code>_id</code> eklediğini belirtti ve <code>load_mongodb()</code> içinde <code>rules_col.insert_many([dict(r) for r in rules])</code> şeklinde kopya verilmesini önerdi (<code>nosql/load/load_all.py</code>, satır 103). Böylece paylaşılan <code>rules</code> listesi temiz kaldı ve Riak JSON serileştirmesi sorunsuz çalıştı.</p>
+      <p><span class="issue-label">Öğrenme Süresine Katkısı:</span> Farklı veritabanı sürücülerinin aynı bellek nesnesini paylaştığı polyglot ETL betiklerinde gizli yan etkilerin (<em>mutation bugs</em>) nasıl ortaya çıkacağını ve savunmacı kopyalama alışkanlığının önemini birkaç dakika içinde öğretti.</p>
+    </div>
+  </div>
+
+  <div class="issue-card">
+    <div class="issue-header">(c) 3 Düğümlü Cassandra Kümesi İçin Önleyici Bellek Ayarı</div>
+    <div class="issue-body">
+      <p><span class="issue-label">Problem ve Teşhis:</span> Bu sorun yaşanmadan önce, planlama aşamasında öngörüldü: üç Cassandra düğümü varsayılan JVM heap ayarıyla (makine RAM’inin yaklaşık 1/4’ü) diğer 7 konteynerle aynı makinede açılırsa bellek yetmezliği ve gossip zaman aşımı oluşabilirdi. Bu nedenle kurulumdan önce yapay zekâya danışıldı.</p>
+      <p><span class="issue-label">Yapay Zekâya Gönderilen Sorgu:</span> <em>“16 GB RAM’li dizüstünde Docker ile 3 Cassandra, 3 MongoDB, 3 Riak ve 1 Neo4j konteyneri aynı anda çalıştıracağım. Cassandra düğümlerinin bellek yetmezliğinden çökmemesi ve kümenin sırayla, sağlıklı açılması için compose dosyasında hangi ayarları yapmalıyım?”</em></p>
+      <p><span class="issue-label">Cevap Özeti ve Uygulanan Çözüm:</span> Yapay zekâ, her Cassandra düğümü için <code>MAX_HEAP_SIZE: 512M</code>, <code>HEAP_NEWSIZE: 128M</code> ve <code>CASSANDRA_NUM_TOKENS: 16</code> ayarlarının eklenmesini, ayrıca <code>cass2</code> ve <code>cass3</code> düğümlerinin <code>cass1</code> sağlıklı olana kadar beklemesini önerdi. Eş zamanlı olarak MongoDB’ye <code>--wiredTigerCacheSizeGB 0.5</code> ve Neo4j’ye <code>512m</code> heap / <code>256m</code> pagecache sınırı konarak 10 konteynerin tamamı ~6.5–8 GB RAM aralığında kararlı biçimde çalıştırıldı.</p>
+      <p><span class="issue-label">Öğrenme Süresine Katkısı:</span> Dağıtık JVM sistemlerinde bellek bütçelemesi, sanal düğüm (token) sayısının başlangıç maliyetine etkisi ve kademeli (seed-first) küme başlatma pratiklerini uzun deneme-yanılma döngülerine girmeden uygulamalı olarak edinmeyi sağladı.</p>
+    </div>
+  </div>
+
+  <!-- ======================= 8. CAP TEOREMİ KARŞILAŞTIRMASI ======================= -->
+  <h1>8. CAP Teoremi Açısından Karşılaştırma</h1>
+
+  <p>
+    Eric Brewer’ın CAP teoremine göre ağ bölünmesinin (<strong>P</strong> — <em>Partition Tolerance</em>) kaçınılmaz
+    olduğu dağıtık sistemler, bölünme anında güçlü tutarlılık (<strong>C</strong> — <em>Consistency</em>) ile yüksek
+    erişilebilirlik (<strong>A</strong> — <em>Availability</em>) arasında bir ödünleşim yapmak zorundadır. Aşağıdaki
+    tablo RefactorLab mimarisinde kullanılan dört veritabanını CAP sınıfı, çoğaltma modeli ve projede seçilen
+    tutarlılık parametreleri açısından karşılaştırmaktadır.
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Veritabanı</th>
+        <th>Veri Modeli</th>
+        <th>CAP Sınıfı</th>
+        <th>Çoğaltma Mimarisi</th>
+        <th>Projede Kullanılan Tutarlılık Ayarları</th>
+        <th>Ağ Bölünmesi (P) Davranışı</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>MongoDB 7</strong></td>
+        <td>Belge</td>
+        <td><strong>CP</strong></td>
+        <td>Tek Lider (<code>PRIMARY</code> + 2 <code>SECONDARY</code>, <code>rs0</code>)</td>
+        <td><code>writeConcern: { w: "majority" }</code>, varsayılan primary okuma</td>
+        <td>Azınlık tarafta kalan eski <code>PRIMARY</code> yazmayı durdurur; çoğunluk taraf yeni <code>PRIMARY</code> seçer.</td>
+      </tr>
+      <tr>
+        <td><strong>Apache Cassandra 4.1</strong></td>
+        <td>Geniş Sütun</td>
+        <td><strong>AP</strong> (ayarlanabilir)</td>
+        <td>Lidersiz (Masterless) Gossip / Token Halkası</td>
+        <td><code>RF=3</code>, <code>CONSISTENCY QUORUM</code> (R=2, W=2 &rArr; R+W &gt; RF); testte <code>ONE</code> / <code>ALL</code></td>
+        <td><code>ONE</code> ile bölünmede bile erişilebilir kalır; <code>QUORUM</code> seçildiğinde çoğunluk taraf güçlü tutarlılık verir.</td>
+      </tr>
+      <tr>
+        <td><strong>Riak KV 2.2.3</strong></td>
+        <td>Anahtar-Değer</td>
+        <td><strong>AP</strong> (ayarlanabilir)</td>
+        <td>Lidersiz (Masterless) Dynamo Halkası (64 vnode)</td>
+        <td><code>n_val=3</code>, <code>w=2, dw=2</code>, <code>allow_mult=false</code>; okumada <code>r=1, 2, 3</code></td>
+        <td>Erişilemeyen düğüm yerine geçici düğüm (<em>sloppy quorum / hinted handoff</em>) yanıt vererek erişilebilirliği korur.</td>
+      </tr>
+      <tr>
+        <td><strong>Neo4j 5 Community</strong></td>
+        <td>Graf</td>
+        <td>Tek Düğüm (<strong>ACID</strong>)</td>
+        <td>Çoğaltmasız tek düğüm (Community kısıtı)</td>
+        <td>Tam yerel ACID işlemleri, 8 benzersizlik kısıtı</td>
+        <td>Dağıtık bölünme kapsamı dışındadır; düğüm kapanırsa hizmet durur (Enterprise sürümde Causal/CP küme).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <div class="callout-title">Ayarlanabilir Tutarlılık (Tunable Consistency) Özeti</div>
+    Hem Cassandra hem Riak KV varsayılan olarak <strong>AP</strong> mimarisine sahiptir; ancak okuma (<code>R</code>)
+    ve yazma (<code>W</code>) parametreleri <code>R + W &gt; N</code> koşulunu sağlayacak şekilde seçildiğinde
+    (ör. <code>N=3</code> için <code>R=2, W=2</code>) güçlü tutarlılığa yakınsar. RefactorLab’da kritik onay
+    durumları için MongoDB (<code>CP</code>, <code>w=majority</code>) ve Cassandra (<code>QUORUM</code>) tercih
+    edilmiş, hız öncelikli önbellek okumalarında ise Riak KV’nin <code>r=1</code> esnekliğinden yararlanılmıştır.
+  </div>
+
+  <!-- ======================= 9. SONUÇ ======================= -->
+  <h1>9. Sonuç</h1>
+
+  <p>
+    Bu projede RefactorLab kod analizi ve refactoring platformunun alan verisi (8 kullanıcı, 15 kural, 300 kod
+    parçacığı, 1.200 analiz sonucu), tek bir ilişkisel veritabanı yerine birbirini tamamlayan dört farklı NoSQL
+    modelinde dağıtık Docker konteynerleri üzerinde başarıyla uygulanmış ve doğrulanmıştır.
+  </p>
+
+  <p>
+    Elde edilen deneysel bulgular, her veritabanının kendi uzmanlık alanında belirgin avantaj sunduğunu göstermiştir:
+    <strong>Apache Cassandra 4.1</strong> sorgu odaklı <code>analyses_by_project</code> ve <code>smell_counts_by_day</code>
+    tablolarıyla zaman serisi ve yüksek yazma gereksinimlerini doğal biçimde karşılamış; <strong>MongoDB 7</strong>
+    gömülü <code>smells</code> belgesiyle <code>$unwind</code> / <code>$lookup</code> / <code>$facet</code> üzerinden
+    yönetici analitiğini tek sorguda üretmiş ve canlı <code>mongo1</code> arızasında <code>mongo2</code> liderliğine
+    geçerek 1.200 belgeye kesintisiz erişim sunmuştur. <strong>Riak KV 2.2.3</strong> üç düğümlü (%32.8 / %32.8 / %34.4)
+    masterless halkasında SHA-256 tabanlı önbellek erişimini ve <code>r=1..3</code> tutarlılık esnekliğini göstermiş;
+    <strong>Neo4j 5 Community</strong> ise 1.589 düğümlü bilgi grafında <code>shortestPath</code>, birlikte görülme ve
+    ağırlıklı risk skoru sorgularıyla ilişkisel veritabanlarında maliyetli olan derin bağlantıları yalın Cypher
+    ifadeleriyle çözmüştür.
+  </p>
+
+  <p>
+    Çalışma süresince yaşanan Riak sağlık kontrolü, PyMongo <code>ObjectId</code> mutasyonu ve Cassandra bellek
+    sınırlandırma sorunları, dağıtık sistem mühendisliğinde yalnızca veri modellemenin değil, ağ yapılandırması,
+    sürücü yan etkileri ve JVM kaynak yönetiminin de kritik olduğunu ortaya koymuştur. Projenin gerçek üretim ortamına
+    taşınması aşamasında dört veritabanı arasındaki senkronizasyonun <em>Transactional Outbox</em> / <em>Debezium CDC</em>
+    ve <em>Apache Kafka</em> üzerinden olay güdümlü (<em>event-driven</em>) kurulması ve dağıtımın Kubernetes
+    <code>StatefulSet</code> mimarisine geçirilmesi doğal sonraki adımlar olarak değerlendirilmektedir.
+  </p>
+
+  <!-- ======================= EK: DOSYA YAPISI ======================= -->
+  <h1>Ek: Proje Dosya Yapısı</h1>
+
+  <p>
+    RefactorLab deposu içindeki <code>nosql/</code> dizini, altyapı tanımından veri üretimine, çoklu veritabanı
+    yükleyicisinden sorgu ve failover senaryolarına kadar tüm bileşenleri modüler biçimde barındırır.
+  </p>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Dosya / Dizin Yolu</th>
+        <th>Açıklama</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="tree-path">nosql/README.md</td>
+        <td>Mimari özet, kurulum/çalıştırma adımları, RAM bütçesi ve sorun giderme kılavuzu</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/docker-compose.yml</td>
+        <td>10 aktif konteyner (<code>cass1..3</code>, <code>mongo1..3</code>, <code>riak1..3</code>, <code>neo4j</code>) + <code>mongo-init</code> ve <code>nosqlnet</code> ağı</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/requirements.txt</td>
+        <td>Python yükleyici bağımlılıkları (<code>pymongo</code>, <code>cassandra-driver</code>, <code>pyasyncore</code>, <code>requests</code>, <code>neo4j</code>)</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/data/generate_data.py</td>
+        <td>Deterministik (<code>seed=42</code>) sentetik RefactorLab veri seti üreticisi</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/data/{users,rules,snippets,analyses}.json</td>
+        <td>Üretilen alan verileri (8 kullanıcı, 15 kural, 300 kod parçacığı, 1.200 analiz)</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/load/load_all.py</td>
+        <td>4 veritabanına idempotent veri yükleyici (<code>--only</code> desteği ile)</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/queries/cassandra.cql</td>
+        <td>Cassandra dağıtık kanıt, <code>QUORUM</code> CRUD ve 4 karmaşık CQL sorgusu</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/queries/mongodb.js</td>
+        <td>MongoDB <code>rs0</code> kanıtı, <code>w=majority</code> CRUD ve 4 aggregation pipeline sorgusu</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/queries/riak.ps1</td>
+        <td>Riak KV halka kanıtı, <code>curl.exe</code> CRUD, <code>n_val=3</code>, <code>r=3 vs r=1</code> ve düğüm kaybı demosu</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/queries/neo4j.cypher</td>
+        <td>Neo4j sürüm kanıtı, Cypher CRUD ve 4 karmaşık graf sorgusu (<code>shortestPath</code>, birlikte görülme, risk skoru)</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/demo/failover_demo.md</td>
+        <td>MongoDB, Cassandra ve Riak KV için canlı hata toleransı test komutları</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/demo/SUNUM_SENARYOSU.md</td>
+        <td>8–9 dakikalık canlı demo akışı, B Planı ve soru-cevap rehberi</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/rapor/cikti.txt</td>
+        <td>Kümelerden toplanan gerçek çalışma zamanı ve failover çıktıları</td>
+      </tr>
+      <tr>
+        <td class="tree-path">nosql/rapor/rapor.html</td>
+        <td>Bu akademik proje raporu (kendine yeterli, A4 baskıya hazır tek HTML dosyası)</td>
+      </tr>
+    </tbody>
+  </table>
+
+</body>
+</html>

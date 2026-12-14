@@ -1,0 +1,167 @@
+[
+  {
+    "id": 1,
+    "smell_name": "Long Method",
+    "slug": "long-method",
+    "category": "JAVA_MAINTAINABILITY",
+    "technique": "Extract Method",
+    "severity": "HIGH",
+    "language_scope": "JAVA",
+    "description": "Method exceeds 60 lines and mixes validation, calculation, and persistence concerns.",
+    "modernized_example": "public Receipt process(Order order) {\n    validate(order);\n    BigDecimal total = calculateTotal(order);\n    return persistReceipt(order, total);\n}"
+  },
+  {
+    "id": 2,
+    "smell_name": "God Class",
+    "slug": "god-class",
+    "category": "JAVA_ARCHITECTURE",
+    "technique": "Extract Class",
+    "severity": "CRITICAL",
+    "language_scope": "JAVA",
+    "description": "Single class owns unrelated responsibilities, excessive fields, and high fan-out coupling.",
+    "modernized_example": "// Split into BillingCalculator, InvoiceFormatter, and InvoiceRepository\npublic class BillingOrchestrator {\n    private final BillingCalculator calculator;\n    private final InvoiceRepository repository;\n}"
+  },
+  {
+    "id": 3,
+    "smell_name": "Feature Envy",
+    "slug": "feature-envy",
+    "category": "JAVA_COUPLING",
+    "technique": "Move Method",
+    "severity": "MEDIUM",
+    "language_scope": "JAVA",
+    "description": "Method accesses fields and getters of another domain object more heavily than its own state.",
+    "modernized_example": "// Moved into CustomerAccount entity\npublic boolean isEligibleForDiscount() {\n    return this.tier == Tier.GOLD && this.activeMonths >= 12;\n}"
+  },
+  {
+    "id": 4,
+    "smell_name": "Duplicated Code",
+    "slug": "duplicated-code",
+    "category": "JAVA_MAINTAINABILITY",
+    "technique": "Extract Shared Utility",
+    "severity": "MEDIUM",
+    "language_scope": "JAVA",
+    "description": "Identical branching or mapping logic is copy-pasted across multiple methods or services.",
+    "modernized_example": "public final class MoneyFormatter {\n    public static String formatTry(BigDecimal amount) {\n        return NumberFormat.getCurrencyInstance(Locale.forLanguageTag(\"tr-TR\")).format(amount);\n    }\n}"
+  },
+  {
+    "id": 5,
+    "smell_name": "SQL Injection via String Concatenation",
+    "slug": "sql-injection-string-concat",
+    "category": "SQL_SECURITY",
+    "technique": "Parameterized PreparedStatement",
+    "severity": "CRITICAL",
+    "language_scope": "BOTH",
+    "description": "User-supplied input is concatenated directly into a raw SQL query string without binding.",
+    "modernized_example": "String sql = \"SELECT id, status FROM orders WHERE customer_code = ? AND region = ?\";\ntry (PreparedStatement ps = conn.prepareStatement(sql)) {\n    ps.setString(1, customerCode);\n    ps.setString(2, region);\n}"
+  },
+  {
+    "id": 6,
+    "smell_name": "SELECT *",
+    "slug": "select-star",
+    "category": "SQL_PERFORMANCE",
+    "technique": "Explicit Column Projection",
+    "severity": "MEDIUM",
+    "language_scope": "SQL",
+    "description": "Wildcard projection fetches unnecessary LOB/text columns, breaks covering indexes, and inflates network I/O.",
+    "modernized_example": "SELECT o.id, o.customer_id, o.total_amount, o.created_at\nFROM orders o\nWHERE o.status = 'SHIPPED';"
+  },
+  {
+    "id": 7,
+    "smell_name": "N+1 Query",
+    "slug": "n-plus-1-query",
+    "category": "SQL_PERFORMANCE",
+    "technique": "JOIN FETCH / Batch Fetching",
+    "severity": "CRITICAL",
+    "language_scope": "BOTH",
+    "description": "Collection iteration executes one SQL query per parent row instead of a single joined or batched fetch.",
+    "modernized_example": "SELECT o.id, o.order_no, i.sku, i.quantity\nFROM orders o\nINNER JOIN order_items i ON i.order_id = o.id\nWHERE o.created_at >= CURRENT_DATE - INTERVAL 7 DAY;"
+  },
+  {
+    "id": 8,
+    "smell_name": "Magic Number",
+    "slug": "magic-number",
+    "category": "JAVA_READABILITY",
+    "technique": "Replace Magic Number with Symbolic Constant",
+    "severity": "LOW",
+    "language_scope": "JAVA",
+    "description": "Unexplained numeric literals embedded in business formulas obscure domain intent and risk drift.",
+    "modernized_example": "private static final BigDecimal VAT_RATE = new BigDecimal(\"0.20\");\nprivate static final int MAX_RETRY_ATTEMPTS = 3;"
+  },
+  {
+    "id": 9,
+    "smell_name": "Deeply Nested Conditionals",
+    "slug": "deeply-nested-conditionals",
+    "category": "JAVA_COMPLEXITY",
+    "technique": "Replace Nested Conditional with Guard Clauses",
+    "severity": "HIGH",
+    "language_scope": "JAVA",
+    "description": "Four or more nested if/else blocks inflate cyclomatic complexity and obscure normal execution paths.",
+    "modernized_example": "if (account == null) return Result.notFound();\nif (!account.isActive()) return Result.inactive();\nif (amount.signum() <= 0) return Result.invalidAmount();\nreturn executeTransfer(account, amount);"
+  },
+  {
+    "id": 10,
+    "smell_name": "Empty Catch Block",
+    "slug": "empty-catch-block",
+    "category": "JAVA_RELIABILITY",
+    "technique": "Structured Logging and Domain Exception",
+    "severity": "HIGH",
+    "language_scope": "JAVA",
+    "description": "Swallowing checked or runtime exceptions hides production failures and corrupts workflow state.",
+    "modernized_example": "try {\n    gateway.charge(request);\n} catch (IOException ex) {\n    log.error(\"Payment gateway timeout for order {}\", request.orderId(), ex);\n    throw new PaymentUnavailableException(\"Gateway call failed\", ex);\n}"
+  },
+  {
+    "id": 11,
+    "smell_name": "Unclosed Resource",
+    "slug": "unclosed-resource",
+    "category": "JAVA_RELIABILITY",
+    "technique": "Try-With-Resources",
+    "severity": "HIGH",
+    "language_scope": "JAVA",
+    "description": "JDBC Connection, Statement, or InputStream opened without try-with-resources leaks pool handles.",
+    "modernized_example": "try (Connection conn = dataSource.getConnection();\n     PreparedStatement ps = conn.prepareStatement(SQL);\n     ResultSet rs = ps.executeQuery()) {\n    return mapRows(rs);\n}"
+  },
+  {
+    "id": 12,
+    "smell_name": "Missing Index on Filter Column",
+    "slug": "missing-index-filter",
+    "category": "SQL_PERFORMANCE",
+    "technique": "Add Composite B-Tree Index",
+    "severity": "HIGH",
+    "language_scope": "SQL",
+    "description": "Frequent WHERE/ORDER BY predicates execute full table scans on high-cardinality operational tables.",
+    "modernized_example": "CREATE INDEX idx_ledger_account_posted_at\nON ledger_entries (account_id, posted_at DESC);"
+  },
+  {
+    "id": 13,
+    "smell_name": "Correlated Subquery in SELECT",
+    "slug": "correlated-subquery",
+    "category": "SQL_PERFORMANCE",
+    "technique": "Rewrite with CTE and Window Function",
+    "severity": "HIGH",
+    "language_scope": "SQL",
+    "description": "Row-by-row correlated subquery in SELECT list scales quadratically on reporting tables.",
+    "modernized_example": "WITH latest_status AS (\n    SELECT order_id, status,\n           ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC) AS rn\n    FROM order_events\n)\nSELECT o.id, ls.status FROM orders o JOIN latest_status ls ON ls.order_id = o.id AND ls.rn = 1;"
+  },
+  {
+    "id": 14,
+    "smell_name": "Primitive Obsession",
+    "slug": "primitive-obsession",
+    "category": "JAVA_DESIGN",
+    "technique": "Introduce Value Object",
+    "severity": "LOW",
+    "language_scope": "JAVA",
+    "description": "Domain concepts like Currency, IBAN, and Email are passed as raw Strings without invariant checks.",
+    "modernized_example": "public record Money(BigDecimal amount, Currency currency) {\n    public Money {\n        Objects.requireNonNull(amount);\n        Objects.requireNonNull(currency);\n    }\n}"
+  },
+  {
+    "id": 15,
+    "smell_name": "Mutable Shared Static State",
+    "slug": "mutable-shared-static-state",
+    "category": "JAVA_CONCURRENCY",
+    "technique": "Dependency Injection with Immutable Bean",
+    "severity": "CRITICAL",
+    "language_scope": "JAVA",
+    "description": "Public static mutable maps/caches cause race conditions and cross-request data leaks under load.",
+    "modernized_example": "@Component\npublic class ExchangeRateCache {\n    private final ConcurrentMap<String, BigDecimal> rates = new ConcurrentHashMap<>();\n}"
+  }
+]
