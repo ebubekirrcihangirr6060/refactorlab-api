@@ -76,6 +76,37 @@ class RefactoringRuleRestControllerSecurityTest {
     }
 
     @Test
+    void createReturns201WithLocationAndIgnoresClientId() throws Exception {
+        when(refactoringRuleService.save(any())).thenAnswer(invocation -> {
+            RefactoringRule rule = invocation.getArgument(0);
+            org.assertj.core.api.Assertions.assertThat(rule.getId()).isZero();
+            rule.setId(7);
+            return rule;
+        });
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/rules")
+                        .with(user("reviewer").roles("REVIEWER"))
+                        .contentType("application/json")
+                        .content("{\"id\":99,\"smellName\":\"S\",\"category\":\"C\",\"technique\":\"T\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Location", "/api/rules/7"))
+                .andExpect(jsonPath("$.id").value(7));
+    }
+
+    @Test
+    void duplicateSmellNameReturns409() throws Exception {
+        when(refactoringRuleService.save(any()))
+                .thenThrow(new com.refactorlab.api.rest.DuplicateSmellNameException("A rule for smell 'S' already exists"));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/rules")
+                        .with(user("reviewer").roles("REVIEWER"))
+                        .contentType("application/json")
+                        .content("{\"smellName\":\"S\",\"category\":\"C\",\"technique\":\"T\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void invalidPageParamsReturn400() throws Exception {
         when(refactoringRuleService.findPage(anyInt(), anyInt(), any()))
                 .thenThrow(new InvalidRequestException("invalid page"));

@@ -1,6 +1,9 @@
 package com.refactorlab.api.rest;
 
 import com.refactorlab.api.dto.PageResponse;
+import com.refactorlab.api.dto.RefactoringRuleMapper;
+import com.refactorlab.api.dto.RefactoringRuleRequest;
+import com.refactorlab.api.dto.RefactoringRuleResponse;
 import com.refactorlab.api.entity.RefactoringRule;
 import com.refactorlab.api.service.RefactoringRuleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -23,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
 import java.util.Map;
 
 @RestController
@@ -38,44 +43,50 @@ public class RefactoringRuleRestController {
 
     @Operation(summary = "Tüm kuralları sayfalı listele (opsiyonel ?category=Bloaters filtresi)")
     @GetMapping
-    public PageResponse<RefactoringRule> findAll(
+    public PageResponse<RefactoringRuleResponse> findAll(
             @Parameter(description = "Sayfa numarası (0 tabanlı, >= 0)", example = "0")
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Sayfa boyutu (1-100 arası)", example = "10")
             @RequestParam(defaultValue = "10") int size,
             @Parameter(description = "Opsiyonel kategori filtresi (örn. Bloaters)", example = "Bloaters")
             @RequestParam(required = false) String category) {
-        return refactoringRuleService.findPage(page, size, category);
+        PageResponse<RefactoringRule> thePage = refactoringRuleService.findPage(page, size, category);
+        return new PageResponse<>(thePage.content().stream().map(RefactoringRuleMapper::toResponse).toList(),
+                thePage.page(), thePage.size(), thePage.totalElements(), thePage.totalPages());
     }
 
     @Operation(summary = "Kimliğe göre tek kural getir")
     @GetMapping("/{ruleId}")
-    public RefactoringRule getRule(@PathVariable int ruleId) {
-        return refactoringRuleService.findById(ruleId);
+    public RefactoringRuleResponse getRule(@PathVariable int ruleId) {
+        return RefactoringRuleMapper.toResponse(refactoringRuleService.findById(ruleId));
     }
 
     @Operation(summary = "Yeni kural ekle")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public RefactoringRule addRule(@Valid @RequestBody RefactoringRule theRule) {
-        theRule.setId(0);
-        return refactoringRuleService.save(theRule);
+    public ResponseEntity<RefactoringRuleResponse> addRule(@Valid @RequestBody RefactoringRuleRequest theRequest) {
+        // DTO'da id yoktur: istemcinin gönderdiği id yok sayılır
+        RefactoringRule theRule = refactoringRuleService.save(RefactoringRuleMapper.toEntity(theRequest));
+        return ResponseEntity.created(URI.create("/api/rules/" + theRule.getId()))
+                .body(RefactoringRuleMapper.toResponse(theRule));
     }
 
     @Operation(summary = "Kuralı tamamen güncelle")
     @PutMapping("/{ruleId}")
-    public RefactoringRule updateRule(@PathVariable int ruleId, @Valid @RequestBody RefactoringRule theRule) {
-        return refactoringRuleService.update(ruleId, theRule);
+    public RefactoringRuleResponse updateRule(@PathVariable int ruleId,
+                                              @Valid @RequestBody RefactoringRuleRequest theRequest) {
+        return RefactoringRuleMapper.toResponse(
+                refactoringRuleService.update(ruleId, RefactoringRuleMapper.toEntity(theRequest)));
     }
 
     @Operation(summary = "Kuralı kısmen güncelle")
     @PatchMapping("/{ruleId}")
-    public RefactoringRule patchRule(@PathVariable int ruleId,
+    public RefactoringRuleResponse patchRule(@PathVariable int ruleId,
                                      @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Sadece değişecek alanlar. id gönderilemez.",
-                                             content = @Content(schema = @Schema(implementation = RefactoringRule.class),
+                                             content = @Content(schema = @Schema(implementation = RefactoringRuleRequest.class),
                                                      examples = @ExampleObject(value = "{\"technique\": \"Extract Method\"}")))
                                      @RequestBody Map<String, Object> thePatchPayload) {
-        return refactoringRuleService.patch(ruleId, thePatchPayload);
+        return RefactoringRuleMapper.toResponse(refactoringRuleService.patch(ruleId, thePatchPayload));
     }
 
     @Operation(summary = "Kuralı sil")

@@ -92,4 +92,22 @@ class RefactoringRuleServiceImplTest {
         verify(dao).count(isNull());
         verify(dao).findPage(isNull(), eq(0), eq(10));
     }
+
+    @Test
+    void duplicateSmellNameThrowsConflictWithoutId() {
+        RefactoringRule existing = new RefactoringRule("Long Method", "Bloaters", "Extract Method", "desc");
+        existing.setId(41);
+        when(dao.findBySmellName("Long Method")).thenReturn(existing);
+
+        assertThatThrownBy(() -> service.save(new RefactoringRule("Long Method", "c", "t", null)))
+                .isInstanceOf(com.refactorlab.api.rest.DuplicateSmellNameException.class)
+                .hasMessageNotContaining("41");
+    }
+
+    @Test
+    void patchRejectsUnknownField() {
+        assertThatThrownBy(() -> service.patch(1, java.util.Map.of("foo", "bar")))
+                .isInstanceOf(InvalidRequestException.class);
+        verify(dao, never()).update(any());
+    }
 }

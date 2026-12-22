@@ -61,6 +61,11 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
 
     private static final int MAX_BOTTLENECK_LENGTH = 50;
 
+    // PATCH beyaz listesi: id, ownerUsername, createdAt ve bilinmeyen alanlar reddedilir
+    private static final Set<String> PATCHABLE_FIELDS = Set.of(
+            "title", "language", "sourceCode", "complexityLevel", "bottleneckType"
+    );
+
     private final CodeSnippetDAO codeSnippetDAO;
     private final AnalysisResultDAO analysisResultDAO;
     private final JsonMapper jsonMapper;
@@ -199,6 +204,9 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
         }
         if (thePatchPayload.containsKey("ownerUsername") || thePatchPayload.containsKey("createdAt")) {
             throw new InvalidRequestException("ownerUsername and createdAt cannot be changed");
+        }
+        if (!PATCHABLE_FIELDS.containsAll(thePatchPayload.keySet())) {
+            throw new InvalidRequestException("Only these fields can be patched: title, language, sourceCode, complexityLevel, bottleneckType");
         }
         CodeSnippet theDbSnippet = findById(theId);
         verifyOwnership(theDbSnippet);

@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.refactorlab</groupId>
 	<artifactId>refactorlab-api</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>refactorlab-api</name>
 	<description>RefactorLab API</description>
 	<properties>

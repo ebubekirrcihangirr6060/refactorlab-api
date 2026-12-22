@@ -3,6 +3,7 @@ package com.refactorlab.api.service;
 import com.refactorlab.api.dao.RefactoringRuleDAO;
 import com.refactorlab.api.dto.PageResponse;
 import com.refactorlab.api.entity.RefactoringRule;
+import com.refactorlab.api.rest.DuplicateSmellNameException;
 import com.refactorlab.api.rest.InvalidRequestException;
 import com.refactorlab.api.rest.RefactoringRuleNotFoundException;
 import jakarta.validation.ConstraintViolation;
@@ -18,6 +19,11 @@ import java.util.stream.Collectors;
 
 @Service
 public class RefactoringRuleServiceImpl implements RefactoringRuleService {
+
+    // PATCH beyaz listesi
+    private static final Set<String> PATCHABLE_FIELDS = Set.of(
+            "smellName", "category", "technique", "description", "modernizedExample"
+    );
 
     private final RefactoringRuleDAO refactoringRuleDAO;
     private final JsonMapper jsonMapper;
@@ -94,6 +100,9 @@ public class RefactoringRuleServiceImpl implements RefactoringRuleService {
         if (thePatchPayload.containsKey("id")) {
             throw new InvalidRequestException("Refactoring rule id not allowed in request body - " + theId);
         }
+        if (!PATCHABLE_FIELDS.containsAll(thePatchPayload.keySet())) {
+            throw new InvalidRequestException("Only these fields can be patched: smellName, category, technique, description, modernizedExample");
+        }
         RefactoringRule theExistingRule = findById(theId);
         RefactoringRule theCandidate = new RefactoringRule(
                 theExistingRule.getSmellName(),
@@ -124,7 +133,7 @@ public class RefactoringRuleServiceImpl implements RefactoringRuleService {
     private void checkSmellNameIsUnique(String theSmellName, int theOwnId) {
         RefactoringRule theExisting = refactoringRuleDAO.findBySmellName(theSmellName);
         if (theExisting != null && theExisting.getId() != theOwnId) {
-            throw new InvalidRequestException("A rule for smell '" + theSmellName + "' already exists (id " + theExisting.getId() + ")");
+            throw new DuplicateSmellNameException("A rule for smell '" + theSmellName + "' already exists");
         }
     }
 }

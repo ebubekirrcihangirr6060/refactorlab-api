@@ -40,6 +40,7 @@ public class RefactoringRule {
     @Column(name = "description", length = 1000)
     private String description;
 
+    @Size(max = 10000, message = "modernizedExample must be at most 10000 characters")
     @Column(name = "modernized_example", columnDefinition = "TEXT")
     private String modernizedExample;
 

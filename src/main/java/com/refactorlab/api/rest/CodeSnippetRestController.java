@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -77,9 +79,11 @@ public class CodeSnippetRestController {
     @Operation(summary = "Yeni kod parçası ekle (gövdedeki id yok sayılır)")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CodeSnippetResponse addSnippet(@Valid @RequestBody CodeSnippetRequest theRequest, Principal thePrincipal) {
-        return CodeSnippetMapper.toResponse(
+    public ResponseEntity<CodeSnippetResponse> addSnippet(@Valid @RequestBody CodeSnippetRequest theRequest,
+                                                          Principal thePrincipal) {
+        CodeSnippetResponse theCreated = CodeSnippetMapper.toResponse(
                 codeSnippetService.save(CodeSnippetMapper.toEntity(theRequest), thePrincipal.getName()));
+        return ResponseEntity.created(URI.create("/api/snippets/" + theCreated.id())).body(theCreated);
     }
 
     @Operation(summary = "Kod parçasını tamamen güncelle")
@@ -114,8 +118,9 @@ public class CodeSnippetRestController {
     @Operation(summary = "Kod parçasını analiz et: kod kokuları, refactoring tekniği, Big-O tahmini")
     @PostMapping("/{snippetId}/analyses")
     @ResponseStatus(HttpStatus.CREATED)
-    public AnalysisResultResponse analyzeSnippet(@PathVariable int snippetId) {
-        return AnalysisResultMapper.toResponse(analysisService.analyzeSnippet(snippetId));
+    public ResponseEntity<AnalysisResultResponse> analyzeSnippet(@PathVariable int snippetId) {
+        AnalysisResultResponse theCreated = AnalysisResultMapper.toResponse(analysisService.analyzeSnippet(snippetId));
+        return ResponseEntity.created(URI.create("/api/analyses/" + theCreated.id())).body(theCreated);
     }
 
     @Operation(summary = "Kod parçasının analiz (revizyon) geçmişi")
