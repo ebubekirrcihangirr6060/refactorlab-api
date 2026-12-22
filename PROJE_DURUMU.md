@@ -44,27 +44,27 @@ Yollar `src/main/java/com/refactorlab/api/` altındadır.
 | 1 | Spring Boot 4.1.2 | `pom.xml` (parent version) |
 | 2 | Spring Data JPA/REST yok | `dao/*DAOJpaImpl.java` — hepsi `EntityManager` |
 | 3 | Controller→Service→DAO | `rest/CodeSnippetRestController` → `service/CodeSnippetServiceImpl` → `dao/CodeSnippetDAOJpaImpl` |
-| 4 | @RestController | `rest/CodeSnippetRestController.java:36`, `rest/RefactoringRuleRestController.java:28` |
+| 4 | @RestController | `rest/CodeSnippetRestController.java:38`, `rest/RefactoringRuleRestController.java:33` |
 | 5 | Service arayüz + @Service | `service/CodeSnippetService.java` + `CodeSnippetServiceImpl.java:30` |
 | 6 | Repository + @Repository + EntityManager | `dao/CodeSnippetDAOJpaImpl.java:15` |
-| 7 | Constructor injection | Her sınıfın constructor'ı (ör. `service/AnalysisServiceImpl.java:59-71`) |
+| 7 | Constructor injection | Her sınıfın constructor'ı (ör. `service/AnalysisServiceImpl.java:59`) |
 | 8 | @Configuration + @Bean | `config/AppConfig.java:11,15,22` (PasswordEncoder, RefactoringCatalog) |
 | 9 | @Lazy | `config/AppConfig.java:23` (bean) + `service/AnalysisServiceImpl.java:63` (enjeksiyon noktası). Konsolda ilk analizde "RefactoringCatalog constructor calisti" logu çıkar |
 | 10 | @PostConstruct / @PreDestroy | `common/RefactoringCatalog.java:25` / `:111` |
 | 11 | Çoklu impl + @Primary/@Qualifier | `common/JavaCodeSmellEngine.java:18` (@Primary), `common/SqlQuerySmellEngine.java:16` (@Qualifier), kullanımı `service/AnalysisServiceImpl.java:45,85-86` (`List<AnalysisEngine>` + `supports(language)` ile dile göre seçim) |
-| 12 | @Value → constructor parametresi | `service/CodeSnippetServiceImpl.java:75` (`refactorlab.analysis.max-code-length`, `application.properties`) |
+| 12 | @Value → constructor parametresi | `service/CodeSnippetServiceImpl.java:80` (`refactorlab.analysis.max-code-length`, `application.properties`) |
 | 13 | Actuator health + info | `application.properties` (`info.app.*`) → `/actuator/health`, `/actuator/info` |
 | 14 | Actuator koruması | `security/SecurityConfig.java:41` (`/actuator/**` → REVIEWER; health/info açık) |
 | 15 | MySQL kalıcı | Flyway göçleri `db/migration/V1__init.sql`, `V2__...sql`; `application-dev/prod.properties` (`ddl-auto=validate`) |
 | 16 | @Entity @Table @Column, no-arg ctor, @Id @GeneratedValue(IDENTITY) | `entity/*.java` |
 | 17 | persist / find / JPQL liste / merge / remove | `dao/CodeSnippetDAOJpaImpl.java:35,41,47,63,69-71` |
 | 18 | Parametreli JPQL + setParameter | `dao/CodeSnippetDAOJpaImpl.java:54-56` (`findByLanguage`) |
-| 19 | @Transactional (Spring) Service'te | `service/CodeSnippetServiceImpl.java:171,182,195,213` (yazma; okuma `readOnly` 84,90,99,161) |
-| 20 | GET liste + tek (@PathVariable) | `rest/CodeSnippetRestController.java:50,70` |
-| 21 | POST, id yok sayılır | `rest/CodeSnippetRestController.java:78` (`CodeSnippetRequest` DTO'sunda id yok; kural ucunda `RefactoringRuleRestController.java:61` `setId(0)`) |
-| 22 | PUT tam güncelleme | `rest/CodeSnippetRestController.java:86` |
-| 23 | PATCH kısmi, id engelli | `rest/CodeSnippetRestController.java:96` → `service/CodeSnippetServiceImpl.java:195-205` (JsonMapper.updateValue) |
-| 24 | DELETE | `rest/CodeSnippetRestController.java:108` |
+| 19 | @Transactional (Spring) Service'te | `service/CodeSnippetServiceImpl.java:176,187,200,221` (yazma; okuma `readOnly` 89,95,104,166) |
+| 20 | GET liste + tek (@PathVariable) | `rest/CodeSnippetRestController.java:52,72` |
+| 21 | POST, id yok sayılır | `rest/CodeSnippetRestController.java:80` (`CodeSnippetRequest` DTO'sunda id yok; kural ucunda `RefactoringRuleRestController.java:65`, `RefactoringRuleRequest` DTO'sunda id yok) |
+| 22 | PUT tam güncelleme | `rest/CodeSnippetRestController.java:90` |
+| 23 | PATCH kısmi, id engelli | `rest/CodeSnippetRestController.java:100` → `service/CodeSnippetServiceImpl.java:200-216` (JsonMapper.updateValue) |
+| 24 | DELETE | `rest/CodeSnippetRestController.java:112` |
 | 25 | @RequestBody + Jackson | Controller metotları |
 | 26 | Global exception handler | `rest/RefactorLabRestExceptionHandler.java:21` |
 | 27 | Custom exception + ortak JSON hata modeli | `rest/CodeSnippetNotFoundException`, `InvalidRequestException`, `RefactorLabErrorResponse` (status, message, timeStamp) |
@@ -105,6 +105,7 @@ Yollar `src/main/java/com/refactorlab/api/` altındadır.
 - **Gelişmiş snippet filtreleri (Tamamlandı):** `GET /api/snippets` ucuna `complexity` (`LOW`/`MEDIUM`/`HIGH`, geçersiz → 400) ve `bottleneck` (analiz `detectedSmells` alanında metin eşleşmesi, en fazla 50 karakter, aksi → 400) filtreleri eklendi.
 - **İnceleme onayı / Reviewer approval (Tamamlandı):** `AnalysisResult` üzerine `reviewStatus` (`PENDING`/`APPROVED`/`REJECTED`), `reviewedBy`, `reviewedAt`, `reviewComment` alanları eklendi. `GET /api/analyses?status=` (VIEWER; geçersiz → 400) ve `PATCH /api/analyses/{id}/review` (`{"status":"APPROVED|REJECTED","comment":"..."}`, yalnızca REVIEWER; `PENDING` → 400, DEVELOPER → 403, olmayan id → 404) uçları eklendi.
 - **Spring AI + RAG (Tamamlandı):** `POST /api/snippets/{id}/ai-modernization` (DEVELOPER) ucu eklendi (detaylar bölüm 7). Postman koleksiyonuna "Inceleme ve AI" klasörü eklendi.
+- **Son eksikler (2026-12-22):** Kural uçları da DTO kullanır (`RefactoringRuleRequest/Response`); PATCH yalnızca izinli alanları kabul eder (diğerleri 400); yinelenen `smellName` 409 döner (iç id sızdırmaz); 201 yanıtlarında `Location` başlığı var; `/actuator/**` güvenlik dilim testi eklendi; `pom.xml` sürümü 1.0.0 (`info.app.version` buradan gelir). Hocanın listesinde açık kalan tek konu vektör veritabanı (bkz. bölüm 7).
 
 ## 7. Spring AI / RAG (uygulandı)
 1. **ChatClient ve yapılandırılmış çıktı:** Spring AI **2.1.0** + Google GenAI (Gemini) kullanılır (`AiModernizationRestController` → `AiModernizationServiceImpl`). `ChatClient` çağrısı `.entity(LlmModernization.class)` ile yapılandırılmış çıktı üretir (`POST /api/snippets/{id}/ai-modernization`, DEVELOPER).
