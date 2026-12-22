@@ -15,6 +15,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.core.JacksonException;
 
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 // Merkezi (global) hata yönetimi: tüm controller'lardaki hatalar burada JSON'a çevrilir
@@ -105,8 +106,13 @@ public class RefactorLabRestExceptionHandler {
     }
 
     // 400 - veritabanı kısıtı ihlali (ör. aynı smellName ile eşzamanlı ekleme)
+    //       smellName kısıtı ise 409
     @ExceptionHandler
     public ResponseEntity<RefactorLabErrorResponse> handleException(DataIntegrityViolationException exc) {
+        String theCause = String.valueOf(exc.getMostSpecificCause().getMessage()).toLowerCase(Locale.ROOT);
+        if (theCause.contains("uk_refactoring_rule_smell_name")) {
+            return buildResponse(HttpStatus.CONFLICT, "A rule with this smellName already exists");
+        }
         return buildResponse(HttpStatus.BAD_REQUEST, "Request violates a database constraint");
     }
 

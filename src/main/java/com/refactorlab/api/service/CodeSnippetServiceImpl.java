@@ -210,7 +210,13 @@ public class CodeSnippetServiceImpl implements CodeSnippetService {
         }
         CodeSnippet theDbSnippet = findById(theId);
         verifyOwnership(theDbSnippet);
-        CodeSnippet thePatchedSnippet = jsonMapper.updateValue(theDbSnippet, thePatchPayload);
+        // Kopya üzerinde doğrula: geçersiz istek yönetilen entity'ye hiç dokunmaz
+        CodeSnippet theCandidate = new CodeSnippet(theDbSnippet.getTitle(), theDbSnippet.getLanguage(),
+                theDbSnippet.getSourceCode(), theDbSnippet.getComplexityLevel(), theDbSnippet.getBottleneckType());
+        theCandidate.setId(theDbSnippet.getId());
+        theCandidate.setOwnerUsername(theDbSnippet.getOwnerUsername());
+        theCandidate.setCreatedAt(theDbSnippet.getCreatedAt());
+        CodeSnippet thePatchedSnippet = jsonMapper.updateValue(theCandidate, thePatchPayload);
         validateEntity(thePatchedSnippet);
         validateSourceCode(thePatchedSnippet.getSourceCode());
         return codeSnippetDAO.update(thePatchedSnippet);

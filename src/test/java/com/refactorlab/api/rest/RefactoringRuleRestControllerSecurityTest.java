@@ -95,6 +95,23 @@ class RefactoringRuleRestControllerSecurityTest {
     }
 
     @Test
+    void concurrentDuplicateReturns409AndOtherViolationsStay400() throws Exception {
+        when(refactoringRuleService.save(any()))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("x", new java.sql.SQLException(
+                        "Duplicate entry 'S' for key 'refactoring_rule.uk_refactoring_rule_smell_name'")))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("x",
+                        new java.sql.SQLException("Data too long for column 'category'")));
+        var request = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/rules")
+                .with(user("reviewer").roles("REVIEWER"))
+                .contentType("application/json")
+                .content("{\"smellName\":\"S\",\"category\":\"C\",\"technique\":\"T\"}");
+
+        mvc.perform(request).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("A rule with this smellName already exists"));
+        mvc.perform(request).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void duplicateSmellNameReturns409() throws Exception {
         when(refactoringRuleService.save(any()))
                 .thenThrow(new com.refactorlab.api.rest.DuplicateSmellNameException("A rule for smell 'S' already exists"));

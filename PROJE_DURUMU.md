@@ -59,11 +59,11 @@ Yollar `src/main/java/com/refactorlab/api/` altındadır.
 | 16 | @Entity @Table @Column, no-arg ctor, @Id @GeneratedValue(IDENTITY) | `entity/*.java` |
 | 17 | persist / find / JPQL liste / merge / remove | `dao/CodeSnippetDAOJpaImpl.java:35,41,47,63,69-71` |
 | 18 | Parametreli JPQL + setParameter | `dao/CodeSnippetDAOJpaImpl.java:54-56` (`findByLanguage`) |
-| 19 | @Transactional (Spring) Service'te | `service/CodeSnippetServiceImpl.java:176,187,200,221` (yazma; okuma `readOnly` 89,95,104,166) |
+| 19 | @Transactional (Spring) Service'te | `service/CodeSnippetServiceImpl.java:176,187,200,227` (yazma; okuma `readOnly` 89,95,104,166) |
 | 20 | GET liste + tek (@PathVariable) | `rest/CodeSnippetRestController.java:52,72` |
 | 21 | POST, id yok sayılır | `rest/CodeSnippetRestController.java:80` (`CodeSnippetRequest` DTO'sunda id yok; kural ucunda `RefactoringRuleRestController.java:65`, `RefactoringRuleRequest` DTO'sunda id yok) |
 | 22 | PUT tam güncelleme | `rest/CodeSnippetRestController.java:90` |
-| 23 | PATCH kısmi, id engelli | `rest/CodeSnippetRestController.java:100` → `service/CodeSnippetServiceImpl.java:200-216` (JsonMapper.updateValue) |
+| 23 | PATCH kısmi, id engelli | `rest/CodeSnippetRestController.java:100` → `service/CodeSnippetServiceImpl.java:200-222` (JsonMapper.updateValue) |
 | 24 | DELETE | `rest/CodeSnippetRestController.java:112` |
 | 25 | @RequestBody + Jackson | Controller metotları |
 | 26 | Global exception handler | `rest/RefactorLabRestExceptionHandler.java:21` |

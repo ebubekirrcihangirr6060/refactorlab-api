@@ -159,6 +159,20 @@ class CodeSnippetServiceImplTest {
         verify(dao, never()).update(any());
     }
 
+    @Test
+    void invalidPatchLeavesManagedEntityUntouched() {
+        loginAs("reviewer", "ROLE_REVIEWER");
+        CodeSnippet managed = new CodeSnippet("Title", "JAVA", "class A {}", "LOW", null);
+        managed.setId(5);
+        when(dao.findById(5)).thenReturn(managed);
+
+        assertThatThrownBy(() -> service.patch(5, Map.of("title", "changed", "language", "COBOL")))
+                .isInstanceOf(InvalidRequestException.class);
+        org.assertj.core.api.Assertions.assertThat(managed.getTitle()).isEqualTo("Title");
+        org.assertj.core.api.Assertions.assertThat(managed.getLanguage()).isEqualTo("JAVA");
+        verify(dao, never()).update(any());
+    }
+
     // ---------- pagination ----------
 
     @ParameterizedTest
